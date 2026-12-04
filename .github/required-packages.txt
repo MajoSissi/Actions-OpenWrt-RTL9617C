@@ -36,7 +36,6 @@ coreutils-timeout
 # 硬件转发 / 隧道 / BBR 基础链路
 kmod-nf-flow
 kmod-nft-offload
-kmod-nf-conntrack-bridge
 kmod-nft-tproxy
 kmod-wireguard
 kmod-tcp-bbr
