@@ -24,7 +24,7 @@ frpc
 luci-app-zerotier
 zerotier
 luci-app-homeproxy
-sing-box
+sing-box-tiny
 
 # 集客 AC：两个目录必须同时在（luci 界面的 LUCI_DEPENDS 依赖 gecoosac
 # 及其 PROVIDES），漏一个依赖就解析失败 → 整包被静默剔除
@@ -40,8 +40,9 @@ kmod-nft-tproxy
 kmod-wireguard
 kmod-tcp-bbr
 
-# 防撞车：不启用 tailscale、Airoha 平台包及与 qos-v2 互斥的 qos v1
+# 防撞车：不启用 tailscale、完整版 sing-box、Airoha 平台包及与 qos-v2 互斥的 qos v1
 !tailscale
 !luci-app-tailscale-community
+!sing-box
 !luci-app-airoha-npu
 !luci-app-rtl9617c-qos
