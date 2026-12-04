@@ -89,7 +89,7 @@ jobs:
         COMMIT_SUBJECT: ${{ steps.getHash.outputs.subject }}
       run: |
         {
-          echo "## ⚠️ ponwrt 上游有新的提交"
+          echo "## ⚠️ RTL9617C OpenWrt 上游有新的提交"
           echo ""
           echo "| 项 | 值 |"
           echo "| --- | --- |"
@@ -98,14 +98,13 @@ jobs:
           echo "| 提交时间 | \`${COMMIT_DATE}\` |"
           echo "| 摘要 | ${COMMIT_SUBJECT//|/\\|} |"
           echo ""
-          echo "本工作流**不会**自动构建：\`repository_dispatch\` 只能打到默认分支 main，"
-          echo "而 main 是不带插件的纯净基线。请手动触发："
+          echo "本工作流只做提醒，不自动触发构建。请手动触发："
           echo ""
-          echo "- [PonWrt Builder](../../actions/workflows/openwrt-builder.yml) — 选分支 + 机型"
-          echo "- [Toolchain Builder](../../actions/workflows/toolchain-builder.yml) — 上游换了大版本时先编工具链"
+          echo "- [RTL9617C OpenWrt Builder](../../actions/workflows/openwrt-builder.yml) — 选机型编译"
+          echo "- [Toolchain Builder](../../actions/workflows/toolchain-builder.yml) — 上游换了工具链版本时先编工具链"
         } >> "$GITHUB_STEP_SUMMARY"
 
-        echo "::warning title=ponwrt 上游有更新::新提交 ${SHORT_HASH} — ${COMMIT_SUBJECT}。请手动触发 PonWrt Builder（自动构建只打 main，不带插件）。"
+        echo "::warning title=RTL9617C 上游有更新::新提交 ${SHORT_HASH} — ${COMMIT_SUBJECT}。请手动触发 RTL9617C OpenWrt Builder。"
 
     - name: Report no change
       if: steps.cacheHash.outputs.cache-hit == 'true'

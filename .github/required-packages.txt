@@ -1,12 +1,11 @@
-# 本分支（for-zhangbin-rtl9617c）defconfig 之后必须为 =y 的包
+# 本仓库（Actions-OpenWrt-RTL9617C）defconfig 之后必须为 =y 的包
 #
 # 语法：
 #   每行一个包名        → defconfig 后必须是 CONFIG_PACKAGE_<name>=y
 #   !name               → 必须**不**启用（防撞车）
 #   # 开头 / 空行        → 忽略
 #
-# for-zhangbin-rtl9617c = RTL9617C 全套原生 PON/PE/QoS-v2
-#                         + frpc + zerotier + homeproxy + gecoosac(集客AC)
+# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + zerotier + homeproxy + gecoosac(集客AC)
 
 # ---------------------------------------------------------------
 # RTL9617C 原生 PON / PE 协处理器 / QoS-v2 硬件流控与 DPI

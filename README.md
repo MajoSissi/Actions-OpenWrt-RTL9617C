@@ -1,8 +1,8 @@
-# Actions-OpenWrt-Pon（`for-zhangbin-rtl9617c` 分支）
+# Actions-OpenWrt-RTL9617C
 
 用 GitHub Actions 编译 **Realtek RTL9617C（Taurus）** 10G-PON 光猫的原生 OpenWrt 固件（Linux 6.18）。
 
-源码、feeds 与机型定义来自上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（默认分支 `refactor`，已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源），同时兼容切换至 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)。本分支在保留 RTL9617C 全套原生硬件卸载的基础上，延续 `for-zhangbin` 的插件组合与 IPTV 列表定制。
+源码、feeds 与机型定义来自上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（默认分支 `refactor`，已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源），同时兼容切换至 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)。本仓库在保留 RTL9617C 全套原生硬件卸载的基础上，内置常用插件组合与 IPTV 列表定制，并与 Airoha AN758x 仓库（[`jsntit/Actions-OpenWrt-Pon`](https://github.com/jsntit/Actions-OpenWrt-Pon)）完全解耦，独立享有 10 GB Actions 缓存与独立 Release 管理。
 
 一共三个 workflow，各管一件事：
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | **Toolchain Builder** | 只编工具链（约 20~40 分钟），结果存进缓存 | 上游升了 GCC / 改了 `toolchain/`，或者想提前把工具链准备好 |
 | **RTL9617C OpenWrt Builder** | 编固件并发布 Release（tag 前缀 `rtl9617c-`） | 平时编固件都走这个 |
-| **Update Checker** | 检查 `lyq1996/rtl9617c-openwrt@refactor` 新提交并提醒（不自动触发构建） | 手动检查上游更新 |
+| **Update Checker** | 每 6 小时自动检查 `lyq1996/rtl9617c-openwrt@refactor` 新提交并提醒（不自动触发构建） | 自动巡检或手动检查上游更新 |
 
 工具链编一次可以一直复用，固件构建会自动跳过那一段。两者通过**工具链指纹**（`.github/scripts/toolchain-fingerprint.sh`）对上同一份缓存。
 
@@ -18,14 +18,10 @@
 
 ## 快速开始
 
-> **先选分支**：在 Actions 页面点击 **Run workflow** 时，务必把 **Use workflow from** 切到 `for-zhangbin-rtl9617c`。
->
-> ⚠ 本仓库默认分支 `main` 编译的是 Airoha AN758x（ImmortalWrt），与本分支的 RTL9617C（OpenWrt）工具链指纹不同。想提前预热 RTL9617C 工具链，请直接在 `for-zhangbin-rtl9617c` 分支上运行 **Toolchain Builder**。
-
 ### 平时编固件
 
 1. 打开仓库的 **Actions** 页面，左侧选 **RTL9617C OpenWrt Builder**
-2. 点 **Run workflow**，选择 **Use workflow from: `for-zhangbin-rtl9617c`**，核对参数：
+2. 点 **Run workflow**，核对参数（默认分支 `main`）：
    - **source**：默认 `lyq1996/rtl9617c-openwrt`（也可选 `crysister/rtl9617c-immortalwrt` 或 `fork`）
    - **branch**：默认 `refactor`（若切到 `crysister/rtl9617c-immortalwrt` 请改为 `master`）
    - **soc**：`rtl9617c`
@@ -38,7 +34,7 @@
 ### 想单独先把工具链编好
 
 1. Actions 页面左侧选 **Toolchain Builder**
-2. 点 **Run workflow**，**Use workflow from** 选 `for-zhangbin-rtl9617c`：
+2. 点 **Run workflow**（在默认分支 `main` 上运行，缓存可被全仓库所有分支共享）：
    - **source / branch**：与固件构建保持一致（默认 `lyq1996/rtl9617c-openwrt` / `refactor`）
    - **soc**：`rtl9617c`
    - **force_rebuild**：`false`（默认）= 已有缓存则跳过；`true` = 强制重编
@@ -59,7 +55,7 @@
 
 ---
 
-## 本分支内置能力与插件
+## 内置能力与插件
 
 ### 1. RTL9617C 原生硬件栈（来自主仓与 `feeds/rtl9617c`）
 
@@ -69,7 +65,7 @@
 - **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nf-conntrack-bridge`、`kmod-nft-tproxy`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
 - **首页增强**：编译期自动执行 `feeds/rtl9617c/apply-luci-patches.sh`，在 LuCI 首页展示 SoC 温度与 TRNG 硬件熵源
 
-### 2. `for-zhangbin` 插件组合
+### 2. 附加插件组合
 
 | 插件 | 本体 / 关键依赖 | 来源说明 |
 |---|---|---|
@@ -94,11 +90,11 @@
 |---|---|
 | `.github/workflows/openwrt-builder.yml` | **固件构建**（拉源码 → `diy-part1.sh` → feeds 与 submodule → 配置 → 校验关键包 → 工具链/下载缓存 → 编译 → 发布 Release） |
 | `.github/workflows/toolchain-builder.yml` | **工具链构建**（只编 `tools/` + 工具链并存缓存） |
-| `.github/workflows/update-checker.yml` | 上游提交更新检查（只发 Summary 提醒，不自动触发构建） |
+| `.github/workflows/update-checker.yml` | 上游提交定时巡检（每 6 小时检查，只发 Summary 提醒，不自动触发构建） |
 | `.github/actions/build-env/action.yml` | 宿主机编译环境准备（apt 依赖 + `clang`/`lld`/`llvm` + Rust `aarch64-unknown-linux-musl` + 时区 + `/workdir`） |
 | `.github/scripts/toolchain-fingerprint.sh` | **工具链指纹算法**，两个构建 workflow 共用 |
-| `.github/required-packages.txt` | 本分支 `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
-| `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + `for-zhangbin` 插件组合） |
+| `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
+| `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
 | `diy-part1.sh` | feeds update 前拉取 `homeproxy` / `luci-app-zerotier` / `gecoosac` 到 `package/custom` |
 | `diy-part2.sh` | 配置加载后设置默认时区 `Asia/Shanghai` 并校验 `files/www/iptv.m3u8` |
@@ -130,16 +126,9 @@
 
 ---
 
-## 仓库全部分支总览
+## 关联仓库
 
-| 分支 | 目标平台 / 上游 | 插件与用途 |
-|---|---|---|
-| `main` | Airoha AN758x（`pbs05/ponwrt`） | 干净基线（仅 `luci-app-airoha-npu`） |
-| `for-zhangbin` | Airoha AN758x（`pbs05/ponwrt`） | `frpc` + `zerotier` + `homeproxy` + `gecoosac` + IPTV 列表 |
-| `for-maym` | Airoha AN758x（`pbs05/ponwrt`） | `homeproxy` + `tailscale-community` |
-| **`for-zhangbin-rtl9617c`** | **Realtek RTL9617C（`lyq1996/rtl9617c-openwrt`）** | **RTL9617C 原生 PON/PE/QoS-v2/FXS/WFO + `frpc` + `zerotier` + `homeproxy` + `gecoosac` + IPTV 列表** |
-
----
+- [jsntit/Actions-OpenWrt-Pon](https://github.com/jsntit/Actions-OpenWrt-Pon) —— Airoha AN7581 / AN7583（`pbs05/ponwrt`）独立编译仓库
 
 ## 致谢
 
