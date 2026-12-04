@@ -52,11 +52,11 @@ runs:
 
         sudo -E apt-get -qq install -y \
           ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
-          bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext \
+          bzip2 ccache clang cmake cpio curl device-tree-compiler fastjar flex gawk gettext \
           gcc-multilib g++-multilib git gperf haveged help2man intltool libc6-dev-i386 \
           libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev \
           libmpfr-dev libncurses5-dev libncursesw5-dev libpython3-dev libreadline-dev \
-          libssl-dev libtool lrzsz mkisofs msmtp ninja-build p7zip p7zip-full patch \
+          libssl-dev libtool lld llvm lrzsz mkisofs msmtp ninja-build p7zip p7zip-full patch \
           pkgconf python3 python3-pyelftools python3-setuptools qemu-utils rsync scons \
           squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto \
           xxd zlib1g-dev libgnutls28-dev libjson-c-dev libyaml-dev
@@ -65,6 +65,20 @@ runs:
         # 注意 2：24.04 用 libncurses5-dev 会通过 transitional package 装到
         #         libncurses-dev；将来被移除时改成 libncurses-dev 即可。
         #         上游 config 里 CONFIG_NCURSES 用的是 libncurses-dev 头文件，两者等价。
+        # 注意 3：clang / lld / llvm 用于 rtl9617c-wfo-firmware 从源码实时编译 Taroko MIPS32 固件。
+
+        # rtl9617c-pon-control（Rust OMCI）与 openwrt-fttr 需要 cargo + aarch64-unknown-linux-musl
+        export PATH="$HOME/.cargo/bin:/usr/share/rust/.cargo/bin:$PATH"
+        if ! command -v rustup >/dev/null 2>&1; then
+          echo "--- 安装 rustup 工具链 ---"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+        rustup target add aarch64-unknown-linux-musl
+        CARGO_BIN_DIR="$(dirname "$(command -v cargo)")"
+        echo "$CARGO_BIN_DIR" >> "$GITHUB_PATH"
+        echo "✅ Rust 就绪: $(rustc --version) / $(cargo --version)"
+        echo "✅ LLVM 就绪: $(clang --version | head -1)"
 
         sudo -E apt-get -qq autoremove --purge
         sudo -E apt-get -qq clean

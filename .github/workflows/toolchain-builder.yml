@@ -23,23 +23,23 @@ on:
       source:
         description: '编译源码仓库'
         required: true
-        default: 'pbs05/ponwrt'
+        default: 'lyq1996/rtl9617c-openwrt'
         type: choice
         options:
-          - pbs05/ponwrt
+          - lyq1996/rtl9617c-openwrt
+          - crysister/rtl9617c-immortalwrt
           - fork
       branch:
-        description: 'ponwrt 源码分支'
+        description: '源码分支（lyq1996 为 refactor，crysister 为 master）'
         required: true
-        default: 'master'
+        default: 'refactor'
       soc:
-        description: '用哪个 SoC 的官方配置（工具链与机型无关，选哪个结果都一样）'
+        description: 'SoC 平台'
         required: true
-        default: 'an7581'
+        default: 'rtl9617c'
         type: choice
         options:
-          - an7581
-          - an7583
+          - rtl9617c
       force_rebuild:
         description: '强制重编（忽略已有缓存）'
         required: true
@@ -55,10 +55,10 @@ permissions:
   contents: read
 
 env:
-  # fork 选项指你自己的 ponwrt 镜像
-  REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/ponwrt' || 'https://github.com/pbs05/ponwrt' }}
-  REPO_BRANCH: ${{ github.event.inputs.branch || 'master' }}
-  SOC: ${{ github.event.inputs.soc || 'an7581' }}
+  # 默认走 lyq1996/rtl9617c-openwrt；crysister 为 ImmortalWrt 树；fork 指你自己的镜像
+  REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'https://github.com/crysister/rtl9617c-immortalwrt' || 'https://github.com/lyq1996/rtl9617c-openwrt') }}
+  REPO_BRANCH: ${{ github.event.inputs.branch || 'refactor' }}
+  SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
   FORCE_REBUILD: ${{ github.event.inputs.force_rebuild || 'false' }}
   TZ: Asia/Shanghai
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -87,7 +87,7 @@ jobs:
         echo "Runner  : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
         case "${SOC}" in
-          an7581|an7583) ;;
+          rtl9617c) ;;
           *) echo "::error::不支持的 SoC: ${SOC}"; exit 1 ;;
         esac
         if [ ! -e "configs/${SOC}.config" ]; then
@@ -125,7 +125,13 @@ jobs:
         # 工具链本身不依赖 feeds，但这里仍然跑一遍：
         # 保证 .config 展开结果和固件构建那边完全一致，避免任何细微差异。
         ./scripts/feeds update -a
+        if [ -f feeds/rtl9617c/.gitmodules ]; then
+          (cd feeds/rtl9617c && git submodule update --init --recursive)
+        fi
         ./scripts/feeds install -a
+        if [ -d feeds/rtl9617c ]; then
+          ./scripts/feeds install -a -f -p rtl9617c
+        fi
 
     - name: 载入基准配置
       run: |

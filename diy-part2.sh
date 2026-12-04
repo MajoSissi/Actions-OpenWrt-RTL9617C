@@ -2,7 +2,7 @@
 #
 # 基于 P3TERX/Actions-OpenWrt 模板改造
 # File name: diy-part2.sh
-# Description: PonWrt DIY script part 2（在 .config 加载之后运行，cwd = ponwrt 根目录）
+# Description: RTL9617C OpenWrt DIY script part 2（在 .config 加载之后运行，cwd = openwrt 根目录）
 #
 #   1) 时区 Asia/Shanghai (CST-8)
 #   2) 校验 files/www/iptv.m3u8 是否被带入（只校验，不生成）

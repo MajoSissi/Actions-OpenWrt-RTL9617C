@@ -2,21 +2,21 @@
 #
 # 基于 P3TERX/Actions-OpenWrt 模板改造
 # File name: diy-part1.sh
-# Description: PonWrt DIY script part 1（在 feeds update 之前运行，cwd = ponwrt 根目录）
+# Description: RTL9617C OpenWrt DIY script part 1（在 feeds update 之前运行，cwd = openwrt 根目录）
 #
-# 本仓库用途：把 pbs05/ponwrt 的 Airoha AN758x 平台编成固件。
-# 这里只做「按需拉取额外插件」，默认只开 Airoha 状态页，其余全关贴近上游。
-#
-# ⚠ 模板原版会往 feeds.conf.default 追加 fw876/helloworld，这里刻意去掉了：
-#   ponwrt 是 ImmortalWrt 系，feeds 里已有 immortalwrt/packages + immortalwrt/luci，
-#   helloworld 里的 passwall / ssr-plus 等包与它们同名，索引里会出现两个同名
-#   Package，scan.mk 按扫描顺序挑一个，行为不可预期。
+# 本分支（for-zhangbin-rtl9617c）用途：
+#   把 lyq1996/rtl9617c-openwrt（默认 refactor 分支）编成固件，保留 for-zhangbin 的插件组合：
+#     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
+#     - luci-app-frpc + frpc（官方 luci / packages feed）
+#     - luci-app-zerotier（官方 OpenWrt luci 缺此包，从 immortalwrt/luci 稀疏拉取）+ zerotier（官方 packages feed）
+#     - luci-app-homeproxy（官方 OpenWrt luci 缺此包，从 immortalwrt/homeproxy 拉取）+ sing-box（官方 packages feed）
+#     - gecoosac + luci-app-gecoosac（laipeng668/luci-app-gecoosac）
 #
 
 set -o pipefail
 
 echo "=========================================="
-echo "拉取可选插件 (diy-part1.sh)"
+echo "拉取可选插件 (diy-part1.sh - for-zhangbin-rtl9617c)"
 echo "=========================================="
 
 PKG_DIR="package/custom"
@@ -41,82 +41,75 @@ clone() {  # clone <url> <dir> [branch]
 
 # ---------------------------------------------------------
 # 插件开关
-#
-# ⚠ 开关和 .config 是两套东西，别混：
-#   开关只决定「源码有没有被拉到 package/custom」，
-#   .config 决定「编不编进去」。两处都要改才生效 ——
-#   只开开关不改 config = 白拉；只改 config 不开开关 =
-#   defconfig 把那个 =y 静默剔除（不报错，固件里就是没这个菜单）。
 # ---------------------------------------------------------
-ADD_AIROHA_NPU=true    # luci-app-airoha-npu：Airoha SoC 状态页（NPU/CPU/Frame Engine/PPE）
-ADD_GECOOSAC=true      # gecoosac + luci-app-gecoosac：集客 AC 控制器（JS 增强版）
+ADD_GECOOSAC=true       # gecoosac + luci-app-gecoosac：集客 AC 控制器（JS 增强版）
+ADD_HOMEPROXY=true      # luci-app-homeproxy（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
+ADD_ZEROTIER_LUCI=true  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
 
-# 本分支（for-zhangbin）在 configs/*.config 里已经开了的包，feeds 里自带，不需要在这里 clone：
-#     luci-app-frpc      ← immortalwrt/luci，本体 frpc 来自 immortalwrt/packages 的 net/frp
-#     luci-app-zerotier  ← immortalwrt/luci，本体 zerotier 来自 immortalwrt/packages 的 net/zerotier
-#     luci-app-homeproxy ← immortalwrt/luci，依赖 sing-box / firewall4 / kmod-nft-tproxy /
-#                          ucode-mod-digest，全部在现有 feeds 或主仓库里
-#   gecoosac 不在 feeds 里，必须靠下面的 ADD_GECOOSAC 开关 clone（见本文件末尾）。
-#   保留下面几个变量只是为了「万一要换源」时有地方改，默认 false。
-ADD_HOMEProxy=false    # 换成自己的 homeproxy 源时才置 true（默认用 feeds 里的）
-ADD_PASSWALL2=false    # luci-app-passwall2（UI + openwrt-passwall-packages 后端）
-ADD_OPENCLASH=false    # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
-ADD_MOSDNS=false       # luci-app-mosdns
-ADD_LUCKY=false        # luci-app-lucky（DDNS + socat）
+ADD_PASSWALL2=false     # luci-app-passwall2
+ADD_OPENCLASH=false     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
+ADD_MOSDNS=false        # luci-app-mosdns
+ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
 
-# ---------------------------------------------------------
-# Airoha SoC 状态页（NPU 卸载 / CPU 频率 / Frame Engine / PPE 流表）
-# 包名由目录名决定（luci.mk: PKG_NAME ?= $(notdir ${CURDIR})），
-# 目录必须是 luci-app-airoha-npu，否则 config 里的符号对不上。
-#
-# 源用 luanmuc/luci-app-airoha-npu（rchen14b 的 fork 改进版）：
-#   - 自带 po/zh_Hans 完整中文翻译（48 条）
-#   - 无 rchen14b 那种「根目录 + 同名子目录」重复结构，feed 索引不会中断
-#   - 修了 luci.mk 的 include 路径、加了独立 CPU 温度与 PLL 备用频率
-# ---------------------------------------------------------
-if [ "$ADD_AIROHA_NPU" = "true" ]; then
-  if ! clone https://github.com/luanmuc/luci-app-airoha-npu "$PKG_DIR/luci-app-airoha-npu" main; then
-    echo "::error::luci-app-airoha-npu 拉取失败，后续 defconfig 会静默剔除该包"
-    exit 1
-  fi
-  # 包名校验：Makefile 必须存在，否则 buildroot 扫不到这个包
-  if [ ! -f "$PKG_DIR/luci-app-airoha-npu/Makefile" ]; then
-    echo "::error::$PKG_DIR/luci-app-airoha-npu/Makefile 不存在，包无法被索引"
-    exit 1
-  fi
-  echo "   版本: $(grep -m1 '^PKG_VERSION' "$PKG_DIR/luci-app-airoha-npu/Makefile" 2>/dev/null)"
-
-  # =========================================================
-  # 关键：po 文件名必须改成 airoha-npu.po
-  #   luci.mk 的 i18n 规则按 po 主名生成 lmo，运行时却按 LUCI_BASENAME
-  #   （= airoha-npu）查找。上游两份 po 都叫 luci-app-airoha-npu.po，会生成
-  #   luci-app-airoha-npu.zh-cn.lmo → 前端找不到 → 中文不生效。
-  # =========================================================
-  PODIR="$PKG_DIR/luci-app-airoha-npu/po"
-  if [ -f "$PODIR/zh_Hans/luci-app-airoha-npu.po" ]; then
-    # 确保 Language 头是 zh_Hans（上游头部缺该字段时 po2lmo 可能识别异常）
-    grep -q '^"Language:' "$PODIR/zh_Hans/luci-app-airoha-npu.po" || \
-      sed -i 's/^msgstr ""$/msgstr ""\n"Language: zh_Hans\\n"/' "$PODIR/zh_Hans/luci-app-airoha-npu.po"
-    mv "$PODIR/zh_Hans/luci-app-airoha-npu.po" "$PODIR/zh_Hans/airoha-npu.po"
-    echo "✅ po 改名: luci-app-airoha-npu.po -> airoha-npu.po（luci.mk 按 LUCI_BASENAME 查找）"
-  fi
-  if [ -f "$PODIR/es/luci-app-airoha-npu.po" ]; then
-    mv "$PODIR/es/luci-app-airoha-npu.po" "$PODIR/es/airoha-npu.po"
-  fi
-  echo "   po/zh_Hans: $(ls -1 "$PODIR/zh_Hans/" 2>/dev/null | tr '\n' ' ')"
+USES_IMMORTAL_LUCI=false
+if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
+  USES_IMMORTAL_LUCI=true
+  echo "ℹ️ 检测到上游 feeds 使用 immortalwrt/luci（自带 homeproxy / zerotier LuCI）"
 fi
 
 # ---------------------------------------------------------
-# homeproxy（immortalwrt/homeproxy：luci-app-homeproxy 一个包内含 UI + 守护进程，
-# 依赖 +sing-box；sing-box 由 passwall2 的 openwrt-passwall-packages 或 feeds 提供）
+# homeproxy（immortalwrt/homeproxy：UI + 守护进程，依赖 +sing-box）
+# Makefile 原生使用 include $(TOPDIR)/feeds/luci/luci.mk，可直接放 package/custom
 # ---------------------------------------------------------
-if [ "$ADD_HOMEProxy" = "true" ]; then
-  clone https://github.com/immortalwrt/homeproxy "$PKG_DIR/homeproxy" master
+if [ "$ADD_HOMEPROXY" = "true" ]; then
+  if [ "$USES_IMMORTAL_LUCI" = "true" ]; then
+    echo "⏭️ 跳过 clone homeproxy（immortalwrt/luci feed 已自带，避免重名包冲突）"
+  else
+    if ! clone https://github.com/immortalwrt/homeproxy "$PKG_DIR/luci-app-homeproxy" master; then
+      echo "::error::luci-app-homeproxy 拉取失败，后续 defconfig 会静默剔除该包"
+      exit 1
+    fi
+    if [ ! -f "$PKG_DIR/luci-app-homeproxy/Makefile" ]; then
+      echo "::error::$PKG_DIR/luci-app-homeproxy/Makefile 不存在，包无法被索引"
+      exit 1
+    fi
+    rm -rf "$PKG_DIR/luci-app-homeproxy/.git"
+    echo "✅ 已就绪: luci-app-homeproxy"
+  fi
+fi
+
+# ---------------------------------------------------------
+# luci-app-zerotier（官方 OpenWrt luci 无此包，从 immortalwrt/luci 稀疏拉取）
+# ⚠ 必须将 Makefile 里的 `include ../../luci.mk` 改为 `include $(TOPDIR)/feeds/luci/luci.mk`
+# ---------------------------------------------------------
+if [ "$ADD_ZEROTIER_LUCI" = "true" ]; then
+  if [ "$USES_IMMORTAL_LUCI" = "true" ]; then
+    echo "⏭️ 跳过 clone luci-app-zerotier（immortalwrt/luci feed 已自带，避免重名包冲突）"
+  else
+    ZT_TMP="$(mktemp -d)/immortal-luci"
+    echo "--- sparse clone immortalwrt/luci applications/luci-app-zerotier ---"
+    if git clone --depth 1 --filter=blob:none --sparse -b master https://github.com/immortalwrt/luci "$ZT_TMP" 2>&1 | tail -3 \
+       && git -C "$ZT_TMP" sparse-checkout set applications/luci-app-zerotier \
+       && [ -f "$ZT_TMP/applications/luci-app-zerotier/Makefile" ]; then
+      rm -rf "$PKG_DIR/luci-app-zerotier"
+      cp -r "$ZT_TMP/applications/luci-app-zerotier" "$PKG_DIR/luci-app-zerotier"
+      sed -i 's|include \.\./\.\./luci\.mk|include $(TOPDIR)/feeds/luci/luci.mk|' "$PKG_DIR/luci-app-zerotier/Makefile"
+      if grep -q '\.\./\.\./luci\.mk' "$PKG_DIR/luci-app-zerotier/Makefile"; then
+        echo "::error::luci-app-zerotier Makefile 里的 ../../luci.mk 替换失败"
+        exit 1
+      fi
+      echo "✅ 已就绪: luci-app-zerotier（luci.mk 路径已修正）"
+    else
+      echo "::error::luci-app-zerotier 拉取失败"
+      rm -rf "$ZT_TMP"
+      exit 1
+    fi
+    rm -rf "$ZT_TMP"
+  fi
 fi
 
 # ---------------------------------------------------------
 # passwall2
-# ⚠ 不要 clone xiaorouji/openwrt-passwall（v1 luci 仓库，现已 404）。
 # ---------------------------------------------------------
 if [ "$ADD_PASSWALL2" = "true" ]; then
   clone https://github.com/Openwrt-Passwall/openwrt-passwall2 "$PKG_DIR/openwrt-passwall2" main
@@ -125,7 +118,6 @@ fi
 
 # ---------------------------------------------------------
 # openclash
-# 仓库是 monorepo：根目录是 luci-app-openclash，需要把它拷出来
 # ---------------------------------------------------------
 if [ "$ADD_OPENCLASH" = "true" ]; then
   echo "::warning::OpenClash 会触发 Ruby/Rust 编译，耗时极长"
@@ -136,8 +128,6 @@ fi
 
 # ---------------------------------------------------------
 # mosdns
-# ⚠ 只拷 luci-app-mosdns 子目录：仓库里还带 mosdns 本体与 v2ray-geodata，
-#   两个都与 feeds 同名。本体用 feeds 的。
 # ---------------------------------------------------------
 if [ "$ADD_MOSDNS" = "true" ]; then
   MD_TMP="$(mktemp -d)/mosdns"
@@ -145,14 +135,9 @@ if [ "$ADD_MOSDNS" = "true" ]; then
      && [ -f "$MD_TMP/luci-app-mosdns/Makefile" ]; then
     rm -rf "$PKG_DIR/luci-app-mosdns" "$PKG_DIR/geo2txt"
     cp -r "$MD_TMP/luci-app-mosdns" "$PKG_DIR/"
-    # geo2txt 是 luci-app-mosdns 的硬依赖（LUCI_DEPENDS 里 +geo2txt），
-    # feeds 里没有同名包，必须一起拷进来，否则索引时报
-    # "has a dependency on 'geo2txt', which does not exist"
     if [ -f "$MD_TMP/geo2txt/Makefile" ]; then
       cp -r "$MD_TMP/geo2txt" "$PKG_DIR/"
       echo "✅ 已拷贝: geo2txt（luci-app-mosdns 依赖）"
-    else
-      echo "::warning::mosdns 仓库里没有 geo2txt，luci-app-mosdns 会缺这个依赖"
     fi
     echo "✅ 已拷贝: luci-app-mosdns（本体用 feeds）"
   else
@@ -168,30 +153,6 @@ fi
 
 # ---------------------------------------------------------
 # gecoosac（集客 AC 控制器，laipeng668 的 JS 增强版）
-#
-# 仓库是 monorepo，两个包必须**同时**放进去，缺一个就编不出来：
-#   gecoosac/            → 守护进程。不编源码，直接下载 release 里的
-#                          预编译二进制（ac_linux_arm64 等），按
-#                          $(ARCH_PACKAGES) 选架构。an7581/an7583 都是
-#                          aarch64_cortex-a53 → ac_linux_arm64（≈16MB）
-#                          DEPENDS: @(aarch64||arm||...) +openssl-util +coreutils-timeout
-#   luci-app-gecoosac/   → LuCI 界面，LUCI_DEPENDS 里带 +gecoosac
-#                          +gecoosac-files +gecoosac-common
-#                          （后两个是 gecoosac 的 PROVIDES，由它一起提供）
-#
-# ⚠ luci-app-gecoosac/Makefile 用的是绝对路径：
-#       include $(TOPDIR)/feeds/luci/luci.mk
-#   这一句**必须原样保留，不要改成 ../../luci.mk**。
-#   本仓库把它放在 package/custom/luci-app-gecoosac/，往上两级是
-#   package/luci.mk —— 那里根本不存在 luci.mk，改成相对路径会直接报
-#   "package/luci.mk: No such file or directory"。
-#   feeds 里的 luci-app-xxx 之所以能用 ../../luci.mk，是因为它们位于
-#   feeds/luci/applications/ 下，往上两级正好是 feeds/luci/。
-#
-#   绝对路径成立的前提：LuCI 的 luci.mk 存在于 feeds/luci。
-#   luci feed 是 ponwrt 的必备 feed，`feeds update` 之后一定会有；
-#   本脚本虽在 feeds update 之前执行，但 Makefile 是到 package 扫描 /
-#   编译阶段才被 include，那时 feeds 已经就绪，所以没问题。
 # ---------------------------------------------------------
 if [ "$ADD_GECOOSAC" = "true" ]; then
   GECO_TMP="$(mktemp -d)/gecoosac"
@@ -203,18 +164,6 @@ if [ "$ADD_GECOOSAC" = "true" ]; then
     cp -r "$GECO_TMP/gecoosac" "$PKG_DIR/"
     cp -r "$GECO_TMP/luci-app-gecoosac" "$PKG_DIR/"
 
-    # ⚠ 展平后必须补 LICENSE，并把 Makefile 里的相对路径改掉。
-    #
-    # gecoosac/Makefile 的 Build/Prepare 有一行：
-    #     $(CP) ../LICENSE $(PKG_BUILD_DIR)/LICENSE
-    # 它假设「包目录的上一级 = monorepo 根」，那边确实有 LICENSE。
-    # 但本仓库把包展平到 package/custom/gecoosac/，上一级变成 package/custom/，
-    # 没有 LICENSE → 编译期直接 cp: cannot stat '../LICENSE' 失败
-    # （run 42564582673 实际就是这个错）。
-    #
-    # 修法：LICENSE 拷进包目录自身，并把 ../LICENSE 换成绝对定位 $(CURDIR)/LICENSE。
-    # 用 $(CURDIR) 而不是 ./LICENSE，是因为 Build/Prepare 的 cwd 依赖调用方式，
-    # CURDIR 是 make -C 进来的包目录，最不容易歧义。
     cp -f "$GECO_TMP/LICENSE" "$PKG_DIR/gecoosac/LICENSE"
     sed -i 's|\.\./LICENSE|$(CURDIR)/LICENSE|' "$PKG_DIR/gecoosac/Makefile"
     if grep -q '\.\./LICENSE' "$PKG_DIR/gecoosac/Makefile"; then
@@ -223,8 +172,6 @@ if [ "$ADD_GECOOSAC" = "true" ]; then
     fi
 
     echo "   gecoosac 版本: $(grep -m1 '^PKG_VERSION' "$PKG_DIR/gecoosac/Makefile" 2>/dev/null)"
-    echo "   预编译二进制按 TARGET_ARCH_PACKAGES 选："
-    echo "     aarch64_* → ac_linux_arm64   （an7581 / an7583 都是这条）"
   else
     echo "::error::gecoosac 拉取失败或仓库结构变化（需要 gecoosac/ 与 luci-app-gecoosac/ 两个子目录）"
     exit 1
@@ -235,11 +182,6 @@ fi
 # ---------------------------------------------------------
 # 校验：默认开启的插件必须拉到，否则 defconfig 会静默剔除
 # ---------------------------------------------------------
-if [ "$ADD_AIROHA_NPU" = "true" ] && [ ! -d "$PKG_DIR/luci-app-airoha-npu" ]; then
-  echo "::error::luci-app-airoha-npu 未拉到，config 里的 =y 会被 defconfig 剔除"
-  exit 1
-fi
-
 if [ "$ADD_GECOOSAC" = "true" ]; then
   for d in gecoosac luci-app-gecoosac; do
     if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
@@ -247,6 +189,17 @@ if [ "$ADD_GECOOSAC" = "true" ]; then
       exit 1
     fi
   done
+fi
+
+if [ "$USES_IMMORTAL_LUCI" != "true" ]; then
+  if [ "$ADD_HOMEPROXY" = "true" ] && [ ! -f "$PKG_DIR/luci-app-homeproxy/Makefile" ]; then
+    echo "::error::luci-app-homeproxy 未拉到"
+    exit 1
+  fi
+  if [ "$ADD_ZEROTIER_LUCI" = "true" ] && [ ! -f "$PKG_DIR/luci-app-zerotier/Makefile" ]; then
+    echo "::error::luci-app-zerotier 未拉到"
+    exit 1
+  fi
 fi
 
 echo "=========================================="
