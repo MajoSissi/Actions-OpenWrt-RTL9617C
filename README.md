@@ -1,263 +1,152 @@
-# Actions-OpenWrt-Pon
+# Actions-OpenWrt-Pon（`for-zhangbin-rtl9617c` 分支）
 
-用 GitHub Actions 编译 **PonWrt**（`pbs05/ponwrt`）的 Airoha AN758x 平台固件。
+用 GitHub Actions 编译 **Realtek RTL9617C（Taurus）** 10G-PON 光猫的原生 OpenWrt 固件（Linux 6.18）。
 
-源码、feeds、机型定义全部来自上游 `pbs05/ponwrt`，本仓库只负责「选机型 → 拉插件 → 编译 → 发 Release」。
+源码、feeds 与机型定义来自上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（默认分支 `refactor`，已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源），同时兼容切换至 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)。本分支在保留 RTL9617C 全套原生硬件卸载的基础上，延续 `for-zhangbin` 的插件组合与 IPTV 列表定制。
 
-一共两个 workflow，各管一件事：
+一共三个 workflow，各管一件事：
 
 | Workflow | 干什么 | 什么时候用 |
 |---|---|---|
 | **Toolchain Builder** | 只编工具链（约 20~40 分钟），结果存进缓存 | 上游升了 GCC / 改了 `toolchain/`，或者想提前把工具链准备好 |
-| **PonWrt Builder** | 编固件并发布 Release | 平时编固件都走这个 |
+| **RTL9617C OpenWrt Builder** | 编固件并发布 Release（tag 前缀 `rtl9617c-`） | 平时编固件都走这个 |
+| **Update Checker** | 检查 `lyq1996/rtl9617c-openwrt@refactor` 新提交并提醒（不自动触发构建） | 手动检查上游更新 |
 
-工具链编一次可以一直复用，固件构建会自动跳过那一段。两者通过**工具链指纹**对上同一份缓存。
+工具链编一次可以一直复用，固件构建会自动跳过那一段。两者通过**工具链指纹**（`.github/scripts/toolchain-fingerprint.sh`）对上同一份缓存。
+
+---
 
 ## 快速开始
 
-> **先选分支**：`main` 是干净基线（不带额外插件）；日常编固件请切到对应分支 ——
-> `for-zhangbin`（frpc + zerotier + homeproxy + 集客 AC）或 `for-maym`（homeproxy + tailscale）。
-> 详见下方「[分支与各分支的插件](#分支与各分支的插件)」。
+> **先选分支**：在 Actions 页面点击 **Run workflow** 时，务必把 **Use workflow from** 切到 `for-zhangbin-rtl9617c`。
 >
-> ⚠ 两个插件分支上跑 Toolchain Builder 编出的工具链缓存**只有该分支能用**。
-> 想让两个分支共用一份工具链，请先在 `main` 上跑一次。
+> ⚠ 本仓库默认分支 `main` 编译的是 Airoha AN758x（ImmortalWrt），与本分支的 RTL9617C（OpenWrt）工具链指纹不同。想提前预热 RTL9617C 工具链，请直接在 `for-zhangbin-rtl9617c` 分支上运行 **Toolchain Builder**。
 
 ### 平时编固件
 
-1. 打开仓库的 **Actions** 页面，左侧选 **PonWrt Builder**
-2. 点 **Run workflow**，填/选这几项：
-   - **source**：`pbs05/ponwrt`（上游）或 `fork`（你自己的 ponwrt 镜像）
-   - **branch**：源码分支，默认 `master`
-   - **soc**：`an7581` 或 `an7583`
-   - **profile**：**下拉选机型**，全部 20 个机型都在里面；选 `all` = 该 SoC 全部机型
-   - **profile_custom**：一般留空。需要临时编一个下拉里没有的机型时才填，
-     **填了会覆盖上面的选择**
-   - **config_file**：`auto` 表示按机型自动挑配置（一般不用改）
-   - **reuse_toolchain**：`true`（默认）= 工具链没变就直接用缓存；`false` = 强制重编工具链
-3. 跑完后在 **Releases** 里下载固件，或在本轮 Actions 页面底部下载 Artifacts
+1. 打开仓库的 **Actions** 页面，左侧选 **RTL9617C OpenWrt Builder**
+2. 点 **Run workflow**，选择 **Use workflow from: `for-zhangbin-rtl9617c`**，核对参数：
+   - **source**：默认 `lyq1996/rtl9617c-openwrt`（也可选 `crysister/rtl9617c-immortalwrt` 或 `fork`）
+   - **branch**：默认 `refactor`（若切到 `crysister/rtl9617c-immortalwrt` 请改为 `master`）
+   - **soc**：`rtl9617c`
+   - **profile**：下拉选机型；选 `all` = 全部 3 款机型一起编
+   - **profile_custom**：一般留空；上游新增下拉里还没有的机型时才填，**填了会覆盖上面的选择**
+   - **config_file**：`auto`（自动加载 `configs/rtl9617c.config`）
+   - **reuse_toolchain**：`true`（默认）= 命中缓存跳过工具链；`false` = 强制重编工具链
+3. 跑完后在 **Releases** 里下载 `sysupgrade.itb` / `-recovery.itb`，或在本轮 Actions 页面底部下载 Artifacts
 
 ### 想单独先把工具链编好
 
 1. Actions 页面左侧选 **Toolchain Builder**
-2. 点 **Run workflow**：
-   - **soc**：选哪个都行（工具链与机型无关，`an7581`/`an7583` 结果完全一样）
-   - **force_rebuild**：`false`（默认）= 已经有缓存就直接跳过；`true` = 不管有没有都重编
-3. 编完缓存就存好了，之后跑 **PonWrt Builder** 会自动命中
+2. 点 **Run workflow**，**Use workflow from** 选 `for-zhangbin-rtl9617c`：
+   - **source / branch**：与固件构建保持一致（默认 `lyq1996/rtl9617c-openwrt` / `refactor`）
+   - **soc**：`rtl9617c`
+   - **force_rebuild**：`false`（默认）= 已有缓存则跳过；`true` = 强制重编
+3. 编完缓存就存好了，之后跑 **RTL9617C OpenWrt Builder** 会自动命中
 
-> ⚠ 请**在默认分支（main）上跑** Toolchain Builder。GitHub 的缓存按分支隔离：
-> 在 main 上存的缓存所有分支都能用，在别的分支上存就只有那个分支能用（等于白编）。
-> workflow 检测到你不是在默认分支跑时会打一条 warning。
+---
 
-> GitHub 的下拉框不支持「选 an7583 时只显示 3 个机型」这种联动，
-> 所以下拉里两个 SoC 的机型是混在一起列的。选错组合会在「环境自检」
-> 这一步被拦下并列出该 SoC 的可选值，不会跑到一半才失败。
+## 支持机型表
 
-## 机型表
+均采用 `rtl9617c/generic` + `PER_DEVICE_ROOTFS=y`，构建系统会按机型自动合入 `target/linux/rtl9617c/image/Makefile` 中定义的专属驱动包：
 
-| SoC | 机型（下拉里都选得到） |
-|---|---|
-| `an7581` | `fiberhome_hg5585f-ct` `fiberhome_hg5585f-cu`<br>`fiberhome_hg5585f-ct-usb-sfp` `fiberhome_hg5585f-cu-usb-sfp`<br>`fiberhome_hg5382a` `h3c_hm2004-du`<br>`nokia_xg-040g-md-ubi` `nokia_xg-040g-md-ubi-usb-sfp` `nokia_xg-040g-tf-ubi`<br>`nokia_valyrian` `gemtek_xg2010g` `gemtek_w1700k-ubi`<br>`unionman_ung00a` `znxt_zn504xg-d` `znxt_zn515xg-d`<br>`quantum_q1000k-ubi` `airoha_an7581-evb-multievb` |
-| `an7583` | `nokia_xg-040g-mf` `nokia_xg-040g-mf-ubi`<br>`airoha_an7583-evb-multievb` |
+| `profile` | 型号 | 硬件与专属包说明 |
+|---|---|---|
+| `youhua_pt1500_h10_2p5g` | 友华 Youhua PT1500-H10 (2.5G) | 10G PON + 2.5G 口 + **原生 ARM64 FXS 电话口**（自动并入 `kmod-rtl9617c-fxs`、`rtl9617c-fxs-tools`、`luci-app-rtl9617c-fxs` 及中文包） |
+| `youhua_pt1500_h01_2p5g` | 友华 Youhua PT1500-H01 (2.5G) | 10G PON + 2.5G 口，无电话口精简版 |
+| `tianyi_tyfza1_2p5g` | 天邑 Tianyi TYFZA1 (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速**（自动并入 `wpad-mbedtls`、`kmod-rtw89-8852ce`、`kmod-rtw89-8192xbe`、`kmod-rtl9617c-wfo`） |
+| `all` | 以上全部 3 款 | 一次编译所有 RTL9617C 机型 |
 
-soc 与 profile 必须配套，填错会在「环境自检」这一步直接报错退出，不会跑到一半才失败。
+---
+
+## 本分支内置能力与插件
+
+### 1. RTL9617C 原生硬件栈（来自主仓与 `feeds/rtl9617c`）
+
+- **10G-PON 原生协议栈**：`rtl9617c-pon-control`（C11 + Rust OMCI/OAM）+ `luci-app-rtl9617c-pon`（光功率 DDMI 遥测、LOID/SN 认证、CPU 调频、IPTV & 组播页）
+- **双核 800 MHz PE0/PE1 协处理器卸载**：`rtl9617c-pe-offload` + `luci-app-rtl9617c-pe`（FQ-CoDel / IPSec ESP / SRv6 / IPTV 组播硬件直发 / 闲时自动关钟省电）
+- **智能硬件流控与首包 DPI（v2）**：`luci-app-rtl9617c-qos-v2`（TLS/QUIC SNI 首包识别、8-VoQ 硬件队列、POL2 硬件限速与流量审计；与 v1 `luci-app-rtl9617c-qos` 互斥）
+- **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nf-conntrack-bridge`、`kmod-nft-tproxy`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
+- **首页增强**：编译期自动执行 `feeds/rtl9617c/apply-luci-patches.sh`，在 LuCI 首页展示 SoC 温度与 TRNG 硬件熵源
+
+### 2. `for-zhangbin` 插件组合
+
+| 插件 | 本体 / 关键依赖 | 来源说明 |
+|---|---|---|
+| `luci-app-frpc` | `frpc` | 官方 OpenWrt `luci` / `packages` feed |
+| `luci-app-zerotier` | `zerotier` | `zerotier` 来自官方 `packages`；官方 `luci` 缺界面，由 `diy-part1.sh` 从 `immortalwrt/luci` 稀疏拉取并修正 `luci.mk` 路径 |
+| `luci-app-homeproxy` | `sing-box`、`firewall4`、`kmod-nft-tproxy`、`ucode-mod-digest` | `sing-box` 来自官方 `packages`；由 `diy-part1.sh` 从 `immortalwrt/homeproxy` 拉取界面 |
+| `luci-app-gecoosac` | `gecoosac`、`openssl-util`、`coreutils-timeout` | 由 `diy-part1.sh` 从 `laipeng668/luci-app-gecoosac` 展平拷贝并修正 `LICENSE` 路径 |
+| `luci-app-upnp` | `miniupnpd` | 官方 OpenWrt `luci` / `packages` feed |
+
+> 若将 `source` 切换为 `crysister/rtl9617c-immortalwrt`（其 feeds 自带 `immortalwrt/luci`），`diy-part1.sh` 会自动检测并跳过重复克隆 `luci-app-homeproxy` 与 `luci-app-zerotier`，避免重名包冲突。
+
+### 3. IPTV 与组播说明
+
+- **已自带**：内核 `rtl9617c-fe` 硬件组播转发、PE 协处理器 IPTV 组播直发、`luci-app-rtl9617c-pon` 内置「IPTV & 组播」页面（查看 OLT 组播通道、开关网桥 IGMP snooping / querier），以及随 `files/` 打入固件的 `/www/iptv.m3u8`（访问 `http://192.168.1.1/iptv.m3u8`）。
+- **未默认预装**：不包含 `udpxy` / `luci-app-udpxy`（UDP 转 HTTP 单播）和 `igmpproxy`（三层路由组播代理）；如有需要可在 `configs/rtl9617c.config` 中追加对应包（官方 OpenWrt feeds 均有提供）。
+
+---
 
 ## 目录说明
 
 | 路径 | 作用 |
 |---|---|
-| `.github/workflows/openwrt-builder.yml` | **固件构建**（23 步：拉源码 → feeds → 配置 → 工具链缓存 → 编译 → 发布） |
-| `.github/workflows/toolchain-builder.yml` | **工具链构建**（只编 tools/ + 工具链，存缓存，不编固件） |
-| `.github/workflows/update-checker.yml` | 上游有新提交时自动触发构建（默认手动，取消注释 `schedule` 即开启） |
-| `.github/scripts/toolchain-fingerprint.sh` | **工具链指纹算法**，两个 workflow 共用（改这里，不要复制到 yml 里） |
-| `.github/actions/build-env/action.yml` | 编译环境准备（apt 依赖 + 时区 + `/workdir`），两个 workflow 共用 |
-| `configs/an7581.config` / `an7583.config` | 基础配置，取自 ponwrt 官方 `configs/`，编译时会收敛为单机型 |
-| `configs/release.config` | 官方发布版的额外包（BBR / cake / tproxy / wireguard 等），自动叠加 |
-| `diy-part1.sh` | feeds update 之前跑：按开关拉取额外插件并修正 po 命名 |
-| `diy-part2.sh` | 配置加载之后跑：**只改时区**，其余全部保持上游（LAN / 主机名 / 主题都不动） |
-| `.config` | 兜底配置（`configs/` 里找不到对应文件时才会用到） |
+| `.github/workflows/openwrt-builder.yml` | **固件构建**（拉源码 → `diy-part1.sh` → feeds 与 submodule → 配置 → 校验关键包 → 工具链/下载缓存 → 编译 → 发布 Release） |
+| `.github/workflows/toolchain-builder.yml` | **工具链构建**（只编 `tools/` + 工具链并存缓存） |
+| `.github/workflows/update-checker.yml` | 上游提交更新检查（只发 Summary 提醒，不自动触发构建） |
+| `.github/actions/build-env/action.yml` | 宿主机编译环境准备（apt 依赖 + `clang`/`lld`/`llvm` + Rust `aarch64-unknown-linux-musl` + 时区 + `/workdir`） |
+| `.github/scripts/toolchain-fingerprint.sh` | **工具链指纹算法**，两个构建 workflow 共用 |
+| `.github/required-packages.txt` | 本分支 `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
+| `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + `for-zhangbin` 插件组合） |
+| `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
+| `diy-part1.sh` | feeds update 前拉取 `homeproxy` / `luci-app-zerotier` / `gecoosac` 到 `package/custom` |
+| `diy-part2.sh` | 配置加载后设置默认时区 `Asia/Shanghai` 并校验 `files/www/iptv.m3u8` |
+| `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
+| `.config` | 与 `configs/rtl9617c.config` 同步的兜底配置 |
 
-## 客制化
+---
 
-### 修改原则：只动必要的
+## 客制化与编译依赖注意点
 
-`diy-part2.sh` **只改时区**（`Asia/Shanghai`），其余一律保持上游：
+### 1. 默认值策略（`diy-part2.sh`）
 
-| 项目 | 上游默认 | 本仓库 |
-|---|---|---|
-| 时区 | UTC | **Asia/Shanghai** |
-| 默认 LAN | `192.168.1.1` | 不动 |
-| 主机名 | `OpenWrt` | 不动 |
-| 主题 | argon（ImmortalWrt luci feeds 自带） | 不动 |
-| 固件版本后缀 | 无 | 不加 |
-
-### 关于默认 LAN 地址
-
-**本仓库不改默认 LAN 地址，保持 ponwrt 上游的 `192.168.1.1`。**
-
-上游配置里 `CONFIG_TARGET_PREINIT_IP="192.168.1.1"`，failsafe 预启动网络也是
-同一网段。确实要换成别的网段（比如避开光猫的 `192.168.1.x`），有两条路：
-
-- **简单**：在 `diy-part2.sh` 里加一句
-  `sed -i 's/192.168.1.1/10.0.0.1/g' package/base-files/files/bin/config_generate`
-- **完整**：还需要同步 failsafe 的预启动网络，否则进了 failsafe 得把电脑换回
-  `192.168.1.x` 才能连上 —— 要改 `base-files/Makefile` 的 `pi_ip` /
-  `pi_broadcast` 和 `image-config.in` 里 `TARGET_PREINIT_IP` 的 Kconfig default
-  （后者不改的话，光写 `.config` 会被 defconfig 按 default 重算丢掉）。
-
-### 加插件
-
-先分清两种情况，**大多数插件属于第一种**：
-
-**A. feeds 里自带的包 → 只改 `configs/*.config`**
-
-ponwrt 的 feeds 已经有 `immortalwrt/luci`（所有 `luci-app-*`）和 `immortalwrt/packages`
-（各种后端）。这类包只需要在 config 里把 `is not set` 改成 `=y`。
-
-```bash
-sed -i 's|^# CONFIG_PACKAGE_luci-app-xxx is not set|CONFIG_PACKAGE_luci-app-xxx=y|' configs/*.config
-```
-
-⚠ 顺手把依赖包也确认一遍。`luci-app-xxx` 的 `LUCI_DEPENDS` 里列的每个包都必须是 `=y`，
-否则 `defconfig` 会**静默剔除**整个包（不报错，固件里就是没这个菜单）。
-
-**B. feeds 里没有的包 → 还要在 `diy-part1.sh` 里 clone 源码**
-
-`diy-part1.sh` 里的开关只管「源码有没有拉到 `package/custom`」。两处必须一起改：
-
-- 只开开关不改 config → 白拉
-- 只改 config 不开开关 → `defconfig` 把那个 `=y` **静默剔除**，不报错
-
-### 分支与各分支的插件
-
-`main` 保持**纯净**（紧跟上游与本仓库的工具链/流程改进，不额外加插件）。
-两个使用分支都从 `main` 分出，各自带一套插件：
-
-| 分支 | 插件组合 | 说明 |
-|---|---|---|
-| `main` | 无（只有 `luci-app-airoha-npu`） | 基线 / 干净版 |
-| `for-zhangbin` | `luci-app-frpc` + `luci-app-zerotier` + `luci-app-homeproxy` + `luci-app-gecoosac` | 内网穿透 + 组网 + 代理 + 集客 AC |
-| `for-maym` | `luci-app-homeproxy` + `luci-app-tailscale-community` | 代理 + Tailscale 组网 |
-
-各插件的依赖与来源（`configs/an7581.config`、`configs/an7583.config`、`.config` 三份同步改）：
-
-| 插件 | config 符号 | 本体依赖 | 来源 |
-|---|---|---|---|
-| `luci-app-frpc` | `luci-app-frpc` | `frpc` | luci feeds；`frpc` 来自 packages 的 `net/frp` |
-| `luci-app-zerotier` | `luci-app-zerotier` | `zerotier` | luci feeds；`zerotier` 来自 packages 的 `net/zerotier` |
-| `luci-app-homeproxy` | `luci-app-homeproxy` | `sing-box`、`firewall4`、`kmod-nft-tproxy`、`ucode-mod-digest` | luci feeds；`sing-box` 来自 packages 的 `net/sing-box`；`ucode-mod-digest` 来自主仓库 `package/utils/ucode` |
-| `luci-app-tailscale-community` | `luci-app-tailscale-community` | `tailscale`、`ip-full` | luci feeds（作者 Tokisaki-Galaxy）；`tailscale` 来自 packages 的 `net/tailscale`，需 `golang/host` |
-| `luci-app-gecoosac` | `luci-app-gecoosac` | `gecoosac`、`openssl-util`、`coreutils-timeout` | **不在 feeds 里**，`diy-part1.sh` 从 `laipeng668/luci-app-gecoosac` clone 两个子目录 |
-
-> ⚠ 包名就叫 **`luci-app-tailscale-community`**，immortalwrt/luci 里没有 `luci-app-tailscale`。
-> config 里必须写全名，写成 `luci-app-tailscale` 会被 `defconfig` 静默剔除。
-
-**除了 gecoosac，其余包都不需要 `diy-part1.sh` 去 clone 任何源码** —— 包和依赖都在 ponwrt
-现有的 feeds 里（`frpc` 由 `net/frp` 这一个 Makefile 同时产出 `frpc` + `frps`）。
-
-`luci-app-airoha-npu`（Airoha SoC 状态页）和 `gecoosac` 不在 feeds 里，靠 `diy-part1.sh` 单独 clone。
-passwall2 / openclash / mosdns / lucky 的开关都在文件里，默认 `false`。
-
-### gecoosac（集客 AC 控制器）
-
-源：<https://github.com/laipeng668/luci-app-gecoosac>（JS 增强版，AGPL-3.0）。
-**这是个 monorepo，必须整仓 clone 后拷两个子目录进去**，少一个就编不出来：
-
-| 子目录 | 是什么 | 要点 |
-|---|---|---|
-| `gecoosac/` | 守护进程 | **不编源码**，直接下载 release 里的预编译二进制（按 `ARCH_PACKAGES` 选架构） |
-| `luci-app-gecoosac/` | LuCI 界面 | `LUCI_DEPENDS: +gecoosac +gecoosac-files +gecoosac-common`，后两个是 `gecoosac` 的 `PROVIDES` |
-
-固件里额外打开的依赖：`openssl-util`（AC 的 HTTPS 管理页要用）、`coreutils-timeout`（init 脚本用了 `timeout`）。
-
-**架构匹配**：an7581 / an7583 都是 `aarch64` + `ARCH_PACKAGES=aarch64_cortex-a53`，
-`gecoosac/Makefile` 里 `aarch64%` 分支命中 `ac_linux_arm64`，约 16 MB。
-换到 mips 系机型会走 `ac_linux_mips*`，也在 release 里，覆盖是全的。
-
-> ⚠ `luci-app-gecoosac/Makefile` 里写的是**绝对路径** `include $(TOPDIR)/feeds/luci/luci.mk`。
-> 它被放在 `package/custom/luci-app-gecoosac/`，如果顺手改成 `../../luci.mk`，会解析到
-> `package/luci.mk`（不存在）直接报错。feeds 里的包能用 `../../luci.mk` 是因为它们在
-> `feeds/luci/applications/` 下。**别动这一行。**
-
-> 需要设备侧配好集客 AP 才用得上；只当普通路由器用可以先关掉
-> （`luci-app-gecoosac` 和 `gecoosac` 两行改回 `is not set`，`diy-part1.sh` 里 `ADD_GECOOSAC=false`）。
-
-> 耗时代价：homeproxy 多 15~25 分钟（sing-box 是 Go），tailscale 也多 10~20 分钟
-> （tailscaled 同样是 Go，首次要编 `golang/host`）。两者合计固件大约 +50MB。
-> 只想保留其中一个时，把另一个插件行和它的本体行一起改回 `is not set`。
-
-## 工具链复用（省 20~40 分钟）
-
-OpenWrt 编译里最贵的一段是**工具链**（binutils → gcc → libc → 内核头文件）加上 `tools/`
-那几十个 host 程序，总共 20~40 分钟。但这段产物**只取决于工具链本身**，跟选哪个机型无关：
-`an7581` 和 `an7583` 用的都是同一套 `aarch64_cortex-a53 / musl / gcc-14.4.0`（已实测两个
-config 的 GCC / binutils / libc / suffix 完全一致）。
-
-所以这段被单独抽成 **Toolchain Builder** 一个 workflow：只编工具链、只存缓存、不编固件。
-编一次，之后所有固件构建都跳过这一段。靠一个**工具链指纹**判断能不能复用：
-
-```
-指纹 = gcc版本 - binutils版本 - libc - toolchain/build_version - toolchain/目录内容哈希
-例：  14.4.0-2.46.1-musl-1-89ea73fa8d9fca70
-```
-
-| 情况 | 指纹 | 行为 |
-|---|---|---|
-| 换机型（an7581 ↔ an7583、不同 profile） | **不变** | 直接吃缓存，跳过工具链 |
-| 上游改了 `toolchain/` 里任何文件 | 变化 | 缓存落空，重编工具链后自动存新的 |
-| 上游升级 GCC / binutils / libc | 变化 | 同上 |
-| 选 `reuse_toolchain: false` | 不查缓存 | 强制从头编工具链 |
-
-缓存内容是三块，缺一不可：
-
-| 路径 | 为什么必须有 |
+| 项目 | 行为 |
 |---|---|
-| `staging_dir/host` | `tools/` 的完成戳 `.tools_compile` 在这里 |
-| `staging_dir/toolchain-*` | 工具链本体，**以及 `.gcc_final_installed` 完成戳** |
-| `build_dir/toolchain-*` | 工具链中间产物 |
+| 时区 | 修改为 **Asia/Shanghai (`CST-8`)** |
+| IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
+| 默认 LAN / 主机名 / 版本号 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
+| CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 
-> 关键点：完成戳跟着缓存一起回来，`make` 就认为工具链已经编好了，才会真的跳过。
-> 只存 `staging_dir/host` 而不存 `toolchain-*`，戳会丢，工具链照样重编。
+### 2. RTL9617C 专属宿主机工具链依赖（已在 `build-env` 自动配置）
 
-### 关于缓存容量
+- **Rust `cargo` + `aarch64-unknown-linux-musl`**：`rtl9617c-pon-control` 编译原生 Rust OMCI 库所需。
+- **`clang` + `lld` + `llvm`**：`rtl9617c-wfo-firmware` 每次构建从源码实时编译 Taroko MIPS32 无线卸载固件 `pe-radio.bin` 所需。
 
-GitHub 每个仓库的缓存总量默认上限 **10 GB**，超了按最久未访问淘汰。
-工具链缓存占 **6~9 GB**，所以**本仓库不再单独缓存 `dl/`**（原来那 3~5 GB 会和工具链
-抢空间，互相驱逐，结果就是「缓存了反而命中不了」）。
+### 3. 缓存机制
 
-代价是每次都要重新 `make download` 拉源码包。但工具链命中省下的时间（20~40 分钟）
-远大于 dl 下载的时间，而且工具链复用后 dl 里那部分工具链源码本来也用不上。
+- **工具链缓存（`toolchain-v3-<fingerprint>`）**：缓存 `staging_dir/host`、`staging_dir/toolchain-*`、`build_dir/toolchain-*`、`build_dir/host` 四块目录，并在恢复后将戳记统一推进到未来 6 小时，确保命中后真正跳过 tools 与工具链编译（省 20~40 分钟）。
+- **下载缓存（`dl-<hash>`）**：只对 `.config` 中非注释生效行做 `LC_ALL=C sort | md5sum` 计算 key，避免 feeds 包增删导致缓存频繁失效；清理残缺文件限定在 `dl/` 顶层，避免误删 `dl/go-mod-cache/`。
 
-> 如果确实需要 dl 缓存，去 **Settings → Actions → General → Cache size eviction limit**
-> 把上限调大（需 Pro/Team 或有付款方式），再把 dl 缓存那几步加回来。
+---
 
-### 强制重编工具链
+## 仓库全部分支总览
 
-三种方式，按场景选：
-
-| 方式 | 做法 | 适合 |
+| 分支 | 目标平台 / 上游 | 插件与用途 |
 |---|---|---|
-| 只重编工具链 | 跑 **Toolchain Builder**，`force_rebuild` 选 `true` | 想先单独验证工具链能不能编过 |
-| 编固件时跳过缓存 | **PonWrt Builder** 里 `reuse_toolchain` 选 `false` | 一次性，不想管缓存 |
-| 彻底清掉 | Actions 页面 **Caches** 里删掉 key 以 `toolchain-` 开头的条目 | 怀疑缓存坏了 |
+| `main` | Airoha AN758x（`pbs05/ponwrt`） | 干净基线（仅 `luci-app-airoha-npu`） |
+| `for-zhangbin` | Airoha AN758x（`pbs05/ponwrt`） | `frpc` + `zerotier` + `homeproxy` + `gecoosac` + IPTV 列表 |
+| `for-maym` | Airoha AN758x（`pbs05/ponwrt`） | `homeproxy` + `tailscale-community` |
+| **`for-zhangbin-rtl9617c`** | **Realtek RTL9617C（`lyq1996/rtl9617c-openwrt`）** | **RTL9617C 原生 PON/PE/QoS-v2/FXS/WFO + `frpc` + `zerotier` + `homeproxy` + `gecoosac` + IPTV 列表** |
 
-### 两个 workflow 怎么对上同一份缓存
-
-靠两点，缺一就会「编了但命中不了」：
-
-1. **key 相同** —— 两边都调 `.github/scripts/toolchain-fingerprint.sh` 算指纹
-2. **path 相同** —— 两边都存/取 `/workdir/openwrt/{staging_dir/host,staging_dir/toolchain-*,build_dir/toolchain-*}`
-
-所以**不要**把指纹算法复制进 yml 里。要改就改那个脚本，两个 workflow 自动跟着变。
-
-GitHub 的 cache 是**仓库级共享**的，不同 workflow 之间能直接读到，但按分支隔离：
-在默认分支（main）上存的缓存，所有分支的 workflow 都能 restore；在别的分支上存的，
-只有那个分支能用。这就是为什么 Toolchain Builder 要在 main 上跑。
+---
 
 ## 致谢
 
-- [pbs05/ponwrt](https://github.com/pbs05/ponwrt) —— 源码与机型定义
-- [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) —— workflow 模板
-- [luanmuc/luci-app-airoha-npu](https://github.com/luanmuc/luci-app-airoha-npu) —— Airoha 状态页
+- [lyq1996/rtl9617c-openwrt](https://github.com/lyq1996/rtl9617c-openwrt) —— RTL9617C 原生 Linux 6.18 OpenWrt 主树
+- [crysister/rtl9617c-packages](https://github.com/crysister/rtl9617c-packages) —— RTL9617C 全栈硬件卸载、PON/PE/QoS-v2/FXS/WFO/FTTR 软件包源
+- [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) —— GitHub Actions workflow 模板
+- [immortalwrt/homeproxy](https://github.com/immortalwrt/homeproxy) / [laipeng668/luci-app-gecoosac](https://github.com/laipeng668/luci-app-gecoosac) —— 附加插件
 
 ## License
 
