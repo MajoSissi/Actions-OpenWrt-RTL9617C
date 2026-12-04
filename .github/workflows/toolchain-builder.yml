@@ -30,9 +30,9 @@ on:
           - crysister/rtl9617c-immortalwrt
           - fork
       branch:
-        description: '源码分支（lyq1996 为 refactor，crysister 为 master）'
-        required: true
-        default: 'refactor'
+        description: '源码分支（auto=按 source 自动匹配：lyq1996→refactor，crysister→master；也可手填覆盖）'
+        required: false
+        default: 'auto'
       soc:
         description: 'SoC 平台'
         required: true
@@ -57,7 +57,7 @@ permissions:
 env:
   # 默认走 lyq1996/rtl9617c-openwrt；crysister 为 ImmortalWrt 树；fork 指你自己的镜像
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'https://github.com/crysister/rtl9617c-immortalwrt' || 'https://github.com/lyq1996/rtl9617c-openwrt') }}
-  REPO_BRANCH: ${{ github.event.inputs.branch || 'refactor' }}
+  REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
   SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
   FORCE_REBUILD: ${{ github.event.inputs.force_rebuild || 'false' }}
   TZ: Asia/Shanghai

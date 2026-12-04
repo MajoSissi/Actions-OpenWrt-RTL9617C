@@ -23,7 +23,7 @@
 1. 打开仓库的 **Actions** 页面，左侧选 **RTL9617C OpenWrt Builder**
 2. 点 **Run workflow**，核对参数（默认分支 `main`）：
    - **source**：默认 `lyq1996/rtl9617c-openwrt`（也可选 `crysister/rtl9617c-immortalwrt` 或 `fork`）
-   - **branch**：默认 `refactor`（若切到 `crysister/rtl9617c-immortalwrt` 请改为 `master`）
+   - **branch**：默认 `auto`，**按 `source` 自动切换**（`lyq1996` → `refactor`，`crysister` → `master`），无需手动修改；需要编指定分支时才手填覆盖
    - **soc**：`rtl9617c`
    - **profile**：下拉选机型；选 `all` = 全部 3 款机型一起编
    - **profile_custom**：一般留空；上游新增下拉里还没有的机型时才填，**填了会覆盖上面的选择**
@@ -35,7 +35,7 @@
 
 1. Actions 页面左侧选 **Toolchain Builder**
 2. 点 **Run workflow**（在默认分支 `main` 上运行，缓存可被全仓库所有分支共享）：
-   - **source / branch**：与固件构建保持一致（默认 `lyq1996/rtl9617c-openwrt` / `refactor`）
+   - **source / branch**：与固件构建保持一致（`branch` 保持 `auto` 即可按 `source` 自动匹配）
    - **soc**：`rtl9617c`
    - **force_rebuild**：`false`（默认）= 已有缓存则跳过；`true` = 强制重编
 3. 编完缓存就存好了，之后跑 **RTL9617C OpenWrt Builder** 会自动命中
