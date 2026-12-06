@@ -28,46 +28,6 @@ if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
   echo "✅ 已修正 $IMG_MK 中的 conntrack-tools -> conntrack"
 fi
 
-# ---------------------------------------------------------
-# iStore 插件（提供 luci-app-store）——直接放进源码树
-# 说明：之前用 src-link feed 注入，但本源码树里 luci-app-store 始终进不了
-#       defconfig（同名包占用的可能性很高）。改为把 4 个包直接拷贝进
-#       package/custom/istore/，让 buildroot 自身扫描，确保包定义一定存在。
-#       注意：不要再追加 src-link feed，否则会和这里的包重复定义。
-# ---------------------------------------------------------
-ISTORE_SRC="${GITHUB_WORKSPACE:-$PWD}/istore-feed"
-if [ ! -f "$ISTORE_SRC/luci/luci-app-store/Makefile" ]; then
-  echo "--- git clone istoreos/istore -> $ISTORE_SRC ---"
-  rm -rf "$ISTORE_SRC"
-  git clone --depth 1 -b main https://github.com/istoreos/istore.git "$ISTORE_SRC" 2>&1 | tail -3
-fi
-ISTORE_PKG_DIR="package/custom/istore"
-mkdir -p "$ISTORE_PKG_DIR"
-for p in luci-app-store luci-lib-taskd luci-lib-xterm taskd; do
-  if [ ! -f "$ISTORE_SRC/luci/$p/Makefile" ]; then
-    echo "::error::istore 缺少包目录: $p"
-    exit 1
-  fi
-  rm -rf "$ISTORE_PKG_DIR/$p"
-  cp -a "$ISTORE_SRC/luci/$p" "$ISTORE_PKG_DIR/$p"
-done
-# 关键修复：istore 上游用 LUCI_EXTRA_DEPENDS 写版本约束
-#   luci-app-store: luci-lib-taskd (>=1.0.19)
-#   luci-lib-taskd: taskd (>=1.0.3)
-# ImmortalWrt 的 luci.mk 在 CONFIG_USE_APK=y（本构建默认开启）下会把
-# EXTRA_DEPENDS 交给 FormatDepends 处理；该机制面向 ABI/内核版本，
-# 对这种普通包版本约束处理有兼容问题，导致 defconfig 静默剔除 luci-app-store
-# （日志表现：其它 100 个包全部生效，只有它 not set）。
-# 这里把版本约束改成普通 DEPENDS：+luci-lib-taskd / +taskd 走标准 select，
-# 版本本身仍满足（luci-lib-taskd 1.0.26、taskd 1.0.3）。
-sed -i '/^LUCI_EXTRA_DEPENDS:=/d' \
-  "$ISTORE_PKG_DIR/luci-app-store/Makefile" \
-  "$ISTORE_PKG_DIR/luci-lib-taskd/Makefile"
-echo "✅ 已移除 istore 的 LUCI_EXTRA_DEPENDS 版本约束"
-grep -H "LUCI_DEPENDS\|LUCI_EXTRA_DEPENDS" \
-  "$ISTORE_PKG_DIR/luci-app-store/Makefile" \
-  "$ISTORE_PKG_DIR/luci-lib-taskd/Makefile" || true
-
 PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
 

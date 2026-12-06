@@ -50,9 +50,6 @@ kmod-tcp-bbr
 # ---------------------------------------------------------------
 # 以下 80 个包从根目录 .config 自动合并（2026-12-06）
 # 作用：让「校验关键包」步骤覆盖 config 中实际启用的全部包。
-# 注意：luci-app-store 来自 istoreos/istore，已由 diy-part1.sh 直接拷贝
-#       到 package/custom/istore/（不再走 src-link feed）；若源码包缺失，
-#       defconfig 会剔除它，本清单会让构建在编译前直接失败（提前暴露）。
 # ---------------------------------------------------------------
 luci-i18n-rtl9617c-pon-zh-cn
 luci-i18n-rtl9617c-qos-v2-zh-cn
@@ -116,11 +113,6 @@ kmod-ipt-nat
 kmod-ip6tables
 kmod-ipt-nat6
 kmod-dummy
-luci-app-store
-# iStore 依赖链（显式校验，避免 kconfig select 链断裂导致 luci-app-store 被剔除）
-luci-lib-taskd
-luci-lib-xterm
-taskd
 libopenssl-conf
 luci-app-filebrowser
 luci-i18n-filebrowser-zh-cn
