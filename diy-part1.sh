@@ -29,15 +29,24 @@ if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
 fi
 
 # ---------------------------------------------------------
-# 追加 kenzok8 自定义 feed（提供 luci-app-store 等插件）
+# 追加 iStore 自定义 feed（提供 luci-app-store）
+# 包在仓库的 luci/ 子目录里，src-git 无法直接索引，所以用 src-link。
 # 本脚本由 workflow 在 ./scripts/feeds update -a 之前执行，
 # 所以这里追加的 feed 会被同一次 update/install 一起索引。
 # ---------------------------------------------------------
-if [ -f feeds.conf.default ] && ! grep -q 'kenzok8' feeds.conf.default; then
-  cat >> feeds.conf.default <<'EOF'
-src-git kenzok8 https://github.com/kenzok8/openwrt-packages.git^17d58810c2a827c51a97e5858d1b1e0559bae63d
-EOF
-  echo "✅ 已追加 kenzok8 feed (luci-app-store)"
+ISTORE_FEED="${GITHUB_WORKSPACE:-$PWD}/istore-feed"
+if [ ! -d "$ISTORE_FEED" ]; then
+  echo "--- git clone istoreos/istore -> $ISTORE_FEED ---"
+  git clone --depth 1 -b main https://github.com/istoreos/istore.git "$ISTORE_FEED" 2>&1 | tail -3
+fi
+if [ -d "$ISTORE_FEED/luci" ] && [ -f "$ISTORE_FEED/luci/luci-app-store/Makefile" ]; then
+  if ! grep -q 'src-link istore ' feeds.conf.default; then
+    echo "src-link istore $ISTORE_FEED/luci" >> feeds.conf.default
+    echo "✅ 已追加 istore feed: $ISTORE_FEED/luci"
+  fi
+else
+  echo "::error::istore feed 拉取失败，或 luci/luci-app-store/Makefile 不存在"
+  exit 1
 fi
 
 PKG_DIR="package/custom"

@@ -50,9 +50,10 @@ kmod-tcp-bbr
 # ---------------------------------------------------------------
 # 以下 80 个包从根目录 .config 自动合并（2026-12-06）
 # 作用：让「校验关键包」步骤覆盖 config 中实际启用的全部包。
-# 注意：luci-app-store 来自 kenzok8 自定义 feed，已由 diy-part1.sh
-#       追加到 feeds.conf.default；若该 feed 拉取失败，defconfig 会剔除它，
-#       本清单会让构建在编译前直接失败（提前暴露，不再静默漏包）。
+# 注意：luci-app-store 来自 istoreos/istore 自定义 feed（luci/ 子目录），
+#       已由 diy-part1.sh 以 src-link 追加到 feeds.conf.default；
+#       若该 feed 拉取失败，defconfig 会剔除它，本清单会让构建在编译前
+#       直接失败（提前暴露，不再静默漏包）。
 # ---------------------------------------------------------------
 luci-i18n-rtl9617c-pon-zh-cn
 luci-i18n-rtl9617c-qos-v2-zh-cn
