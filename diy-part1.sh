@@ -29,25 +29,29 @@ if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
 fi
 
 # ---------------------------------------------------------
-# 追加 iStore 自定义 feed（提供 luci-app-store）
-# 包在仓库的 luci/ 子目录里，src-git 无法直接索引，所以用 src-link。
-# 本脚本由 workflow 在 ./scripts/feeds update -a 之前执行，
-# 所以这里追加的 feed 会被同一次 update/install 一起索引。
+# iStore 插件（提供 luci-app-store）——直接放进源码树
+# 说明：之前用 src-link feed 注入，但本源码树里 luci-app-store 始终进不了
+#       defconfig（同名包占用的可能性很高）。改为把 4 个包直接拷贝进
+#       package/custom/istore/，让 buildroot 自身扫描，确保包定义一定存在。
+#       注意：不要再追加 src-link feed，否则会和这里的包重复定义。
 # ---------------------------------------------------------
-ISTORE_FEED="${GITHUB_WORKSPACE:-$PWD}/istore-feed"
-if [ ! -d "$ISTORE_FEED" ]; then
-  echo "--- git clone istoreos/istore -> $ISTORE_FEED ---"
-  git clone --depth 1 -b main https://github.com/istoreos/istore.git "$ISTORE_FEED" 2>&1 | tail -3
+ISTORE_SRC="${GITHUB_WORKSPACE:-$PWD}/istore-feed"
+if [ ! -f "$ISTORE_SRC/luci/luci-app-store/Makefile" ]; then
+  echo "--- git clone istoreos/istore -> $ISTORE_SRC ---"
+  rm -rf "$ISTORE_SRC"
+  git clone --depth 1 -b main https://github.com/istoreos/istore.git "$ISTORE_SRC" 2>&1 | tail -3
 fi
-if [ -d "$ISTORE_FEED/luci" ] && [ -f "$ISTORE_FEED/luci/luci-app-store/Makefile" ]; then
-  if ! grep -q 'src-link istore ' feeds.conf.default; then
-    echo "src-link istore $ISTORE_FEED/luci" >> feeds.conf.default
-    echo "✅ 已追加 istore feed: $ISTORE_FEED/luci"
+ISTORE_PKG_DIR="package/custom/istore"
+mkdir -p "$ISTORE_PKG_DIR"
+for p in luci-app-store luci-lib-taskd luci-lib-xterm taskd; do
+  if [ ! -f "$ISTORE_SRC/luci/$p/Makefile" ]; then
+    echo "::error::istore 缺少包目录: $p"
+    exit 1
   fi
-else
-  echo "::error::istore feed 拉取失败，或 luci/luci-app-store/Makefile 不存在"
-  exit 1
-fi
+  rm -rf "$ISTORE_PKG_DIR/$p"
+  cp -a "$ISTORE_SRC/luci/$p" "$ISTORE_PKG_DIR/$p"
+done
+echo "✅ 已把 istore 的 4 个包放入 $ISTORE_PKG_DIR"
 
 PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
