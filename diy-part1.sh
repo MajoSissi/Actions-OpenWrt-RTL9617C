@@ -80,14 +80,14 @@ else
   exit 1
 fi
 
-FTTR_CORE_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-core-feed"
+FTTR_CORE_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_core-feed"
 if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" feat/tianyi-tyfza1; then
   echo "::error::openwrt-fttr (feat/tianyi-tyfza1) 拉取失败"
   exit 1
 fi
 if [ -f "$FTTR_CORE_FEED/fttr/Makefile" ] && [ -f "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile" ]; then
-  if ! grep -q 'src-link fttr-core ' feeds.conf.default; then
-    echo "src-link fttr-core $FTTR_CORE_FEED" >> feeds.conf.default
+  if ! grep -q 'src-link fttr_core ' feeds.conf.default; then
+    echo "src-link fttr_core $FTTR_CORE_FEED" >> feeds.conf.default
     echo "✅ 已追加 FTTR core feed: $FTTR_CORE_FEED"
   fi
 else
@@ -95,14 +95,14 @@ else
   exit 1
 fi
 
-FTTR_LUCI_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-luci-feed"
+FTTR_LUCI_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_luci-feed"
 if ! clone https://github.com/crysister/luci-app-rtl9617c-fttr.git "$FTTR_LUCI_FEED" package; then
   echo "::error::luci-app-rtl9617c-fttr (package) 拉取失败"
   exit 1
 fi
 if [ -f "$FTTR_LUCI_FEED/Makefile" ]; then
-  if ! grep -q 'src-link fttr-luci ' feeds.conf.default; then
-    echo "src-link fttr-luci $FTTR_LUCI_FEED" >> feeds.conf.default
+  if ! grep -q 'src-link fttr_luci ' feeds.conf.default; then
+    echo "src-link fttr_luci $FTTR_LUCI_FEED" >> feeds.conf.default
     echo "✅ 已追加 FTTR LuCI feed: $FTTR_LUCI_FEED"
   fi
 else
