@@ -117,6 +117,10 @@ kmod-ip6tables
 kmod-ipt-nat6
 kmod-dummy
 luci-app-store
+# iStore 依赖链（显式校验，避免 kconfig select 链断裂导致 luci-app-store 被剔除）
+luci-lib-taskd
+luci-lib-xterm
+taskd
 libopenssl-conf
 luci-app-filebrowser
 luci-i18n-filebrowser-zh-cn

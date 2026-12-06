@@ -51,7 +51,22 @@ for p in luci-app-store luci-lib-taskd luci-lib-xterm taskd; do
   rm -rf "$ISTORE_PKG_DIR/$p"
   cp -a "$ISTORE_SRC/luci/$p" "$ISTORE_PKG_DIR/$p"
 done
-echo "✅ 已把 istore 的 4 个包放入 $ISTORE_PKG_DIR"
+# 关键修复：istore 上游用 LUCI_EXTRA_DEPENDS 写版本约束
+#   luci-app-store: luci-lib-taskd (>=1.0.19)
+#   luci-lib-taskd: taskd (>=1.0.3)
+# ImmortalWrt 的 luci.mk 在 CONFIG_USE_APK=y（本构建默认开启）下会把
+# EXTRA_DEPENDS 交给 FormatDepends 处理；该机制面向 ABI/内核版本，
+# 对这种普通包版本约束处理有兼容问题，导致 defconfig 静默剔除 luci-app-store
+# （日志表现：其它 100 个包全部生效，只有它 not set）。
+# 这里把版本约束改成普通 DEPENDS：+luci-lib-taskd / +taskd 走标准 select，
+# 版本本身仍满足（luci-lib-taskd 1.0.26、taskd 1.0.3）。
+sed -i '/^LUCI_EXTRA_DEPENDS:=/d' \
+  "$ISTORE_PKG_DIR/luci-app-store/Makefile" \
+  "$ISTORE_PKG_DIR/luci-lib-taskd/Makefile"
+echo "✅ 已移除 istore 的 LUCI_EXTRA_DEPENDS 版本约束"
+grep -H "LUCI_DEPENDS\|LUCI_EXTRA_DEPENDS" \
+  "$ISTORE_PKG_DIR/luci-app-store/Makefile" \
+  "$ISTORE_PKG_DIR/luci-lib-taskd/Makefile" || true
 
 PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
