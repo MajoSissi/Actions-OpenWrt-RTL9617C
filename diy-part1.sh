@@ -49,11 +49,14 @@ clone() {  # clone <url> <dir> [branch]
 }
 
 # ---------------------------------------------------------
-# 添加 FTTR 自定义 feed（fengUi/PonWRT-TYFZA1-FTTR 的 fttr/ 目录）
-# 这些包在仓库子目录里，src-git 无法直接索引，所以用 src-link 指向
-# 克隆下来的 fttr/ 目录。清掉两个不能作为独立 OpenWrt 包的目录：
-#   luci-app-fttr-src   —— 内含同名 luci-app-fttr，会导致包定义重复
-#   tyfza1-fttr-ni      —— 只有裸 kernel module Makefile，不是 OpenWrt 包
+# FTTR feeds（设备：天邑 TYFZA1 / RTL9617C）
+#
+# 1) fengUi/PonWRT-TYFZA1-FTTR：只保留 tyfza1-fttr-olt（当前默认关闭，
+#    留着方便切换）。它与下面两个包都会装 luci-app-fttr.json，不能同时开；
+#    其余 4 个目录要么不是独立 OpenWrt 包，要么与新 feed 同名，全部清掉。
+# 2) LazuliKao/openwrt-fttr @ feat/tianyi-tyfza1：Rust 后端 + TYFZA1 FPGA 驱动
+# 3) crysister/luci-app-rtl9617c-fttr @ package：配套 LuCI 控制中心
+# 这两个分支正是 crysister/rtl9617c-packages 里的子模块指向版本。
 # ---------------------------------------------------------
 FTTR_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-feed"
 if [ ! -d "$FTTR_FEED" ]; then
@@ -63,7 +66,10 @@ if [ ! -d "$FTTR_FEED" ]; then
   fi
 fi
 if [ -d "$FTTR_FEED/fttr" ]; then
-  rm -rf "$FTTR_FEED/fttr/luci-app-fttr-src" "$FTTR_FEED/fttr/tyfza1-fttr-ni"
+  rm -rf "$FTTR_FEED/fttr/luci-app-fttr-src" \
+         "$FTTR_FEED/fttr/tyfza1-fttr-ni" \
+         "$FTTR_FEED/fttr/luci-app-fttr" \
+         "$FTTR_FEED/fttr/openwrt-fttr"
   if ! grep -q 'src-link fttr ' feeds.conf.default; then
     echo "src-link fttr $FTTR_FEED/fttr" >> feeds.conf.default
     echo "✅ 已追加 FTTR feed: $FTTR_FEED/fttr"
@@ -71,6 +77,36 @@ if [ -d "$FTTR_FEED/fttr" ]; then
   echo "   FTTR 可用包: $(find "$FTTR_FEED/fttr" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null)"
 else
   echo "::error::$FTTR_FEED/fttr 不存在，FTTR feed 未添加"
+  exit 1
+fi
+
+FTTR_CORE_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-core-feed"
+if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" feat/tianyi-tyfza1; then
+  echo "::error::openwrt-fttr (feat/tianyi-tyfza1) 拉取失败"
+  exit 1
+fi
+if [ -f "$FTTR_CORE_FEED/fttr/Makefile" ] && [ -f "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile" ]; then
+  if ! grep -q 'src-link fttr-core ' feeds.conf.default; then
+    echo "src-link fttr-core $FTTR_CORE_FEED" >> feeds.conf.default
+    echo "✅ 已追加 FTTR core feed: $FTTR_CORE_FEED"
+  fi
+else
+  echo "::error::openwrt-fttr 缺少 fttr/Makefile 或 tyfza1-cane-fpga/Makefile"
+  exit 1
+fi
+
+FTTR_LUCI_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-luci-feed"
+if ! clone https://github.com/crysister/luci-app-rtl9617c-fttr.git "$FTTR_LUCI_FEED" package; then
+  echo "::error::luci-app-rtl9617c-fttr (package) 拉取失败"
+  exit 1
+fi
+if [ -f "$FTTR_LUCI_FEED/Makefile" ]; then
+  if ! grep -q 'src-link fttr-luci ' feeds.conf.default; then
+    echo "src-link fttr-luci $FTTR_LUCI_FEED" >> feeds.conf.default
+    echo "✅ 已追加 FTTR LuCI feed: $FTTR_LUCI_FEED"
+  fi
+else
+  echo "::error::$FTTR_LUCI_FEED/Makefile 不存在"
   exit 1
 fi
 

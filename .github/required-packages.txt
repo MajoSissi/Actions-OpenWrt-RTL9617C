@@ -132,9 +132,12 @@ librt
 kmod-ovpn-backports
 
 # ---------------------------------------------------------------
-# FTTR 插件（fengUi/PonWRT-TYFZA1-FTTR/fttr，src-link feed）
-# 只启用 TYFZA1 专用的一体化包；另两个 LuCI 版本与它菜单文件冲突
+# FTTR 插件（设备：天邑 TYFZA1 / RTL9617C）
+# 后端 LazuliKao/openwrt-fttr @ feat/tianyi-tyfza1
+# 界面 crysister/luci-app-rtl9617c-fttr @ package
 # ---------------------------------------------------------------
-tyfza1-fttr-olt
-!luci-app-fttr
-!openwrt-fttr
+openwrt-fttr
+luci-app-fttr
+kmod-tyfza1-cane-fpga
+squashfs-tools-unsquashfs
+!tyfza1-fttr-olt

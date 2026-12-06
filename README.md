@@ -134,6 +134,8 @@
 
 - [lyq1996/rtl9617c-openwrt](https://github.com/lyq1996/rtl9617c-openwrt) —— RTL9617C 原生 Linux 6.18 OpenWrt 主树
 - [crysister/rtl9617c-packages](https://github.com/crysister/rtl9617c-packages) —— RTL9617C 全栈硬件卸载、PON/PE/QoS-v2/FXS/WFO/FTTR 软件包源
+- [LazuliKao/openwrt-fttr](https://github.com/LazuliKao/openwrt-fttr/tree/feat/tianyi-tyfza1) —— TYFZA1 专用 Rust FTTR 后端 + Cane 2.5G FPGA 驱动
+- [crysister/luci-app-rtl9617c-fttr](https://github.com/crysister/luci-app-rtl9617c-fttr/tree/package) —— 配套 FTTR LuCI 控制中心
 - [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) —— GitHub Actions workflow 模板
 - [immortalwrt/homeproxy](https://github.com/immortalwrt/homeproxy) / [laipeng668/luci-app-gecoosac](https://github.com/laipeng668/luci-app-gecoosac) —— 附加插件
 
