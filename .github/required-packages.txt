@@ -46,12 +46,13 @@ kmod-tcp-bbr
 !sing-box
 !luci-app-airoha-npu
 !luci-app-rtl9617c-qos
+
 # ---------------------------------------------------------------
 # 以下 80 个包从根目录 .config 自动合并（2026-12-06）
 # 作用：让「校验关键包」步骤覆盖 config 中实际启用的全部包。
-# 注意：luci-app-store 仅存在于 kenzok8 feed；若用
-#       crysister/rtl9617c-immortalwrt 源，它会被 defconfig 剔除，
-#       届时本清单会让构建在编译前直接失败（提前暴露，不再静默漏包）。
+# 注意：luci-app-store 来自 kenzok8 自定义 feed，已由 diy-part1.sh
+#       追加到 feeds.conf.default；若该 feed 拉取失败，defconfig 会剔除它，
+#       本清单会让构建在编译前直接失败（提前暴露，不再静默漏包）。
 # ---------------------------------------------------------------
 luci-i18n-rtl9617c-pon-zh-cn
 luci-i18n-rtl9617c-qos-v2-zh-cn
@@ -133,3 +134,11 @@ libstdcpp
 libpthread
 librt
 kmod-ovpn-backports
+
+# ---------------------------------------------------------------
+# FTTR 插件（fengUi/PonWRT-TYFZA1-FTTR/fttr，src-link feed）
+# 只启用 TYFZA1 专用的一体化包；另两个 LuCI 版本与它菜单文件冲突
+# ---------------------------------------------------------------
+tyfza1-fttr-olt
+!luci-app-fttr
+!openwrt-fttr

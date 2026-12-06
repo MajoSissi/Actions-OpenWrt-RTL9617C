@@ -28,6 +28,18 @@ if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
   echo "✅ 已修正 $IMG_MK 中的 conntrack-tools -> conntrack"
 fi
 
+# ---------------------------------------------------------
+# 追加 kenzok8 自定义 feed（提供 luci-app-store 等插件）
+# 本脚本由 workflow 在 ./scripts/feeds update -a 之前执行，
+# 所以这里追加的 feed 会被同一次 update/install 一起索引。
+# ---------------------------------------------------------
+if [ -f feeds.conf.default ] && ! grep -q 'kenzok8' feeds.conf.default; then
+  cat >> feeds.conf.default <<'EOF'
+src-git kenzok8 https://github.com/kenzok8/openwrt-packages.git^17d58810c2a827c51a97e5858d1b1e0559bae63d
+EOF
+  echo "✅ 已追加 kenzok8 feed (luci-app-store)"
+fi
+
 PKG_DIR="package/custom"
 mkdir -p "$PKG_DIR"
 
@@ -47,6 +59,32 @@ clone() {  # clone <url> <dir> [branch]
   echo "::error::克隆失败: $url"
   return 1
 }
+
+# ---------------------------------------------------------
+# 添加 FTTR 自定义 feed（fengUi/PonWRT-TYFZA1-FTTR 的 fttr/ 目录）
+# 这些包在仓库子目录里，src-git 无法直接索引，所以用 src-link 指向
+# 克隆下来的 fttr/ 目录。清掉两个不能作为独立 OpenWrt 包的目录：
+#   luci-app-fttr-src   —— 内含同名 luci-app-fttr，会导致包定义重复
+#   tyfza1-fttr-ni      —— 只有裸 kernel module Makefile，不是 OpenWrt 包
+# ---------------------------------------------------------
+FTTR_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-feed"
+if [ ! -d "$FTTR_FEED" ]; then
+  if ! clone https://github.com/fengUi/PonWRT-TYFZA1-FTTR.git "$FTTR_FEED" main; then
+    echo "::error::FTTR feed 源码拉取失败"
+    exit 1
+  fi
+fi
+if [ -d "$FTTR_FEED/fttr" ]; then
+  rm -rf "$FTTR_FEED/fttr/luci-app-fttr-src" "$FTTR_FEED/fttr/tyfza1-fttr-ni"
+  if ! grep -q 'src-link fttr ' feeds.conf.default; then
+    echo "src-link fttr $FTTR_FEED/fttr" >> feeds.conf.default
+    echo "✅ 已追加 FTTR feed: $FTTR_FEED/fttr"
+  fi
+  echo "   FTTR 可用包: $(find "$FTTR_FEED/fttr" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null)"
+else
+  echo "::error::$FTTR_FEED/fttr 不存在，FTTR feed 未添加"
+  exit 1
+fi
 
 # ---------------------------------------------------------
 # 插件开关
