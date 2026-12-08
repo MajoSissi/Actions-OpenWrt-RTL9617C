@@ -119,11 +119,11 @@ luci-app-filebrowser
 luci-i18n-filebrowser-zh-cn
 ipset
 nftables-json
-docker
-dockerd
-luci-app-dockerman
-luci-i18n-dockerman-zh-cn
-docker-compose
+!docker
+!dockerd
+!luci-app-dockerman
+!luci-i18n-dockerman-zh-cn
+!docker-compose
 openwrt-keyring
 ca-bundle
 libatomic
@@ -153,3 +153,10 @@ kmod-rtl9617c-fxs
 rtl9617c-fxs-tools
 luci-app-rtl9617c-fxs
 luci-i18n-rtl9617c-fxs-zh-cn
+
+# ---------------------------------------------------------------
+# IPK/APK 安装器（dhxdltx/IPK-installer，src-git feed: ipk_installer）
+# ---------------------------------------------------------------
+pkg-installer-apk
+pkg-installer
+luci-app-pkg-installer
