@@ -81,8 +81,10 @@ else
 fi
 
 FTTR_CORE_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_core-feed"
-if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" feat/tianyi-tyfza1; then
-  echo "::error::openwrt-fttr (feat/tianyi-tyfza1) 拉取失败"
+# 上游 rtl9617c-packages 已把 openwrt-fttr 子模块分支从 feat/tianyi-tyfza1
+# 切到 main（TYFZA1 优化已合入 main 并带安全加固），这里跟随保持一致。
+if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" main; then
+  echo "::error::openwrt-fttr (main) 拉取失败"
   exit 1
 fi
 if [ -f "$FTTR_CORE_FEED/fttr/Makefile" ] && [ -f "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile" ]; then

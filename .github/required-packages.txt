@@ -144,8 +144,9 @@ squashfs-tools-unsquashfs
 !tyfza1-fttr-olt
 
 # ---------------------------------------------------------------
-# RTL9617C 原生 FXS 电话口（TYFZA1 现已可用）
+# RTL9617C 原生 FXS 电话口 + H.248 语音网关（TYFZA1 现已可用）
 # 注意：audio-support 是 kmod-sound-core 的非 + 前缀依赖，必须显式启用
+# fxs-h248 与 fxs-v90d 独占互锁，只允许 H.248
 # ---------------------------------------------------------------
 audio-support
 kmod-sound-core
@@ -153,6 +154,8 @@ kmod-rtl9617c-fxs
 rtl9617c-fxs-tools
 luci-app-rtl9617c-fxs
 luci-i18n-rtl9617c-fxs-zh-cn
+rtl9617c-fxs-h248
+!rtl9617c-fxs-v90d
 
 # ---------------------------------------------------------------
 # IPK/APK 安装器（dhxdltx/IPK-installer，src-git feed: ipk_installer）
