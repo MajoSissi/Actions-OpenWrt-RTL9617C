@@ -39,10 +39,16 @@ on:
         default: 'youhua_pt1500_h10_2p5g'
         type: choice
         options:
-          # ---- rtl9617c ----
+          # ---- rtl9617c（两源码都支持）----
           - youhua_pt1500_h10_2p5g
           - youhua_pt1500_h01_2p5g
+          - youhua_pt1570_h10_cu_2p5g
           - tianyi_tyfza1_2p5g
+          - youhua_pt1570_r10_4ge
+          # ---- rtl9617c（仅 crysister/immortalwrt 支持）----
+          - tianyi_tyfza1_4ge
+          - tianyi_tyfza1_2p5g_asic
+          - tianyi_tyfza1_4ge_asic
           # ---- 全部 ----
           - all
       profile_custom:
@@ -73,12 +79,20 @@ on:
 # =========================================================
 # 机型表（与上面 profile 下拉的 options 一一对应，改机型时两处一起改）
 #
-#   rtl9617c/generic（3 个）:
+#   rtl9617c/generic —— 两源码都支持（5 个）:
 #     youhua_pt1500_h10_2p5g   （友华 PT1500-H10 2.5G，含原生 FXS 电话口）
 #     youhua_pt1500_h01_2p5g   （友华 PT1500-H01 2.5G，无电话口）
-#     tianyi_tyfza1_2p5g       （天邑 TYFZA1 2.5G，含 rtw89 Wi-Fi 6 + WFO）
+#     youhua_pt1570_h10_cu_2p5g（友华 PT1570-H10-CU 2.5G，Wi-Fi 6 + WFO）
+#     tianyi_tyfza1_2p5g       （天邑 TYFZA1 2.5G，Wi-Fi 6 + WFO + FXS）
+#     youhua_pt1570_r10_4ge    （友华 PT1570-R10 4GE，Wi-Fi 6 + WFO）
 #
-# ⚠ 上游新增机型时，这里和 profile.options 都要补，否则下拉里选不到。
+#   rtl9617c/generic —— 仅 crysister/rtl9617c-immortalwrt 支持（3 个）:
+#     tianyi_tyfza1_4ge        （天邑 TYFZA1 4GE 版）
+#     tianyi_tyfza1_2p5g_asic  （天邑 TYFZA1 2.5G ASIC 版）
+#     tianyi_tyfza1_4ge_asic   （天邑 TYFZA1 4GE ASIC 版）
+#
+# ⚠ 上游新增机型时，这里、profile.options 和下面的 ALLOWED 都要补，
+#   否则下拉里选不到 / 校验会被拒。
 # =========================================================
 
 env:
@@ -137,7 +151,7 @@ jobs:
         echo "=========================================="
         # 机型必须属于所选 SoC，否则后面 defconfig 会静默剔除 TARGET_DEVICE
         case "${SOC}" in
-          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g tianyi_tyfza1_2p5g all" ;;
+          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g tianyi_tyfza1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
           *) echo "::error::未知 SoC: ${SOC}（只支持 rtl9617c）"; exit 1 ;;
         esac
         ok=0
@@ -146,6 +160,17 @@ jobs:
           echo "::error::profile '${PROFILE}' 不属于 ${SOC}，可选：$ALLOWED"
           exit 1
         fi
+        # 3 个 TYFZA1 变体只在 crysister/immortalwrt 的设备表里定义；
+        # lyq1996/openwrt (refactor) 没有这些 define Device，选了会在
+        # defconfig 后静默丢失 TARGET_DEVICE，这里提前报错说明原因。
+        # fork 由用户自己保证设备表，不做限制。
+        IMMORTAL_ONLY="tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic"
+        for d in $IMMORTAL_ONLY; do
+          if [ "$d" = "${PROFILE}" ] && [ "${SOURCE}" != "crysister/rtl9617c-immortalwrt" ] && [ "${SOURCE}" != "fork" ]; then
+            echo "::error::机型 ${PROFILE} 仅 crysister/rtl9617c-immortalwrt 支持；当前源码 ${SOURCE} 无此设备定义。请切换 source 或改用其他机型"
+            exit 1
+          fi
+        done
 
     - name: 编译环境准备
       # 与 Toolchain Builder 共用同一个 composite action，避免 apt 依赖列表两处各写一份
