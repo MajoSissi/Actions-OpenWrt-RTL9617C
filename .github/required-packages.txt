@@ -163,3 +163,8 @@ rtl9617c-fxs-h248
 pkg-installer-apk
 pkg-installer
 luci-app-pkg-installer
+
+# ---------------------------------------------------------------
+# Squishy Bird 小游戏（dhxdltx/luci-app-squishybird，src-link feed: squishybird）
+# ---------------------------------------------------------------
+luci-app-squishybird

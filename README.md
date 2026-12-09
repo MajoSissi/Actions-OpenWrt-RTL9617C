@@ -146,6 +146,7 @@
 - [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) —— GitHub Actions workflow 模板
 - [immortalwrt/homeproxy](https://github.com/immortalwrt/homeproxy) / [laipeng668/luci-app-gecoosac](https://github.com/laipeng668/luci-app-gecoosac) —— 附加插件
 - [dhxdltx/IPK-installer](https://github.com/dhxdltx/IPK-installer) —— 设备端 IPK/APK 安装器（含 LuCI 页面，支持 apk 系统上 IPK→APK 转换安装）
+- [dhxdltx/luci-app-squishybird](https://github.com/dhxdltx/luci-app-squishybird) —— LuCI 内置的 Flappy Bird 风格小游戏
 
 ## License
 

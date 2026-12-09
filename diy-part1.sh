@@ -124,6 +124,27 @@ if ! grep -q 'src-git ipk_installer ' feeds.conf.default; then
 fi
 
 # ---------------------------------------------------------
+# Squishy Bird 游戏 feed（dhxdltx/luci-app-squishybird）
+# 包在仓库的 luci-app-squishybird/ 子目录里（顶层还有 tools/），
+# src-git 无法直接索引，所以用 src-link 指向子目录。
+# feed 名只能用 \w，下划线避免 scripts/feeds 解析报语法错。
+# ---------------------------------------------------------
+SQUISHY_FEED="${GITHUB_WORKSPACE:-$PWD}/squishybird-feed"
+if ! clone https://github.com/dhxdltx/luci-app-squishybird.git "$SQUISHY_FEED" main; then
+  echo "::error::luci-app-squishybird 源码拉取失败"
+  exit 1
+fi
+if [ -f "$SQUISHY_FEED/luci-app-squishybird/Makefile" ]; then
+  if ! grep -q 'src-link squishybird ' feeds.conf.default; then
+    echo "src-link squishybird $SQUISHY_FEED/luci-app-squishybird" >> feeds.conf.default
+    echo "✅ 已追加 Squishy Bird feed: squishybird"
+  fi
+else
+  echo "::error::$SQUISHY_FEED/luci-app-squishybird/Makefile 不存在"
+  exit 1
+fi
+
+# ---------------------------------------------------------
 # 插件开关
 # ---------------------------------------------------------
 ADD_GECOOSAC=true       # gecoosac + luci-app-gecoosac：集客 AC 控制器（JS 增强版）
