@@ -20,6 +20,8 @@ luci-app-rtl9617c-pe
 
 # ---------------------------------------------------------------
 # 自定义
+openssh-sftp-server
+
 btop
 
 luci-app-autoreboot
