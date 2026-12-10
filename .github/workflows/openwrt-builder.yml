@@ -855,7 +855,7 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         echo "现有 release："
-        gh release list --limit 100
+        gh release list --limit 10
         # 落文件再 while read：管道会进子 shell；且 `[ -z "$x" ] && continue`
         # 在 bash -e 下整条返回 1 会直接杀脚本，必须写成 if。
         gh release list --limit 100 --json tagName,createdAt \
