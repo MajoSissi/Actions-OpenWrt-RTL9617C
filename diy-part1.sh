@@ -133,6 +133,7 @@ ADD_THEME_AURORA=true       # Aurora 主题（eamonxg/luci-theme-aurora）
 # ---------------------------------------------------------
 if [ "$ADD_THEME_AURORA" = "true" ]; then
   clone https://github.com/eamonxg/luci-theme-aurora "$PKG_DIR/luci-theme-aurora" master
+  clone https://github.com/eamonxg/luci-app-aurora-config.git "$PKG_DIR/luci-app-aurora-config" master
 fi
 
 echo "=========================================="
