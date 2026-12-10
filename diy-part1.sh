@@ -125,9 +125,13 @@ fi
 
 # ---------------------------------------------------------
 # Squishy Bird 游戏 feed（dhxdltx/luci-app-squishybird）
-# 包在仓库的 luci-app-squishybird/ 子目录里（顶层还有 tools/），
-# src-git 无法直接索引，所以用 src-link 指向子目录。
-# feed 名只能用 \w，下划线避免 scripts/feeds 解析报语法错。
+# 顶层不是标准 feed 布局（仓库根有 tools/，包在 luci-app-squishybird/ 子目录），
+# 所以用 src-link。★ 必须指向仓库根，不能直接指向包目录：
+#   scripts/feeds 的 scan.mk 用 sed 's#/Makefile:.*##' 剥离包名，
+#   若 Makefile 直接位于 feed 根下，剥离后残留 "Makefile:..." 畸形串，
+#   导致 feeds/squishybird.index 生成失败（index missing），包不会被 install。
+#   Makefile 放在子目录（feeds/squishybird/luci-app-squishybird/Makefile）才能正确索引。
+# feed 名只能用 \w，下划线避免 scripts/feeds 解析 feeds.conf.default 报语法错。
 # ---------------------------------------------------------
 SQUISHY_FEED="${GITHUB_WORKSPACE:-$PWD}/squishybird-feed"
 if ! clone https://github.com/dhxdltx/luci-app-squishybird.git "$SQUISHY_FEED" main; then
@@ -136,7 +140,7 @@ if ! clone https://github.com/dhxdltx/luci-app-squishybird.git "$SQUISHY_FEED" m
 fi
 if [ -f "$SQUISHY_FEED/luci-app-squishybird/Makefile" ]; then
   if ! grep -q 'src-link squishybird ' feeds.conf.default; then
-    echo "src-link squishybird $SQUISHY_FEED/luci-app-squishybird" >> feeds.conf.default
+    echo "src-link squishybird $SQUISHY_FEED" >> feeds.conf.default
     echo "✅ 已追加 Squishy Bird feed: squishybird"
   fi
 else
