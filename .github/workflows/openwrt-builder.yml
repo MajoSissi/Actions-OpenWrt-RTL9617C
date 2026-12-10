@@ -16,7 +16,7 @@ on:
       source:
         description: '编译源码仓库'
         required: true
-        default: 'lyq1996/rtl9617c-openwrt'
+        default: 'crysister/rtl9617c-immortalwrt'
         type: choice
         options:
           - lyq1996/rtl9617c-openwrt
@@ -40,17 +40,17 @@ on:
         type: choice
         options:
           # ---- rtl9617c（两源码都支持）----
-          - youhua_pt1500_h10_2p5g
-          - youhua_pt1500_h01_2p5g
-          - youhua_pt1570_h10_cu_2p5g
-          - tianyi_tyfza1_2p5g
-          - youhua_pt1570_r10_4ge
+          # - youhua_pt1500_h10_2p5g
+          # - youhua_pt1500_h01_2p5g
+          # - youhua_pt1570_h10_cu_2p5g
+          # - tianyi_tyfza1_2p5g
+          # - youhua_pt1570_r10_4ge
           # ---- rtl9617c（仅 crysister/immortalwrt 支持）----
-          - tianyi_tyfza1_4ge
+          # - tianyi_tyfza1_4ge
           - tianyi_tyfza1_2p5g_asic
-          - tianyi_tyfza1_4ge_asic
+          # - tianyi_tyfza1_4ge_asic
           # ---- 全部 ----
-          - all
+          # - all
       profile_custom:
         description: '机型（自定义，填了则覆盖上面的选择；一般留空）'
         required: false

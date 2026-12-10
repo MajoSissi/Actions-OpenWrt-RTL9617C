@@ -19,20 +19,22 @@ luci-app-rtl9617c-qos-v2
 luci-app-rtl9617c-pe
 
 # ---------------------------------------------------------------
-# for-zhangbin 插件组合
-luci-app-frpc
-frpc
-luci-app-zerotier
-zerotier
-luci-app-homeproxy
-sing-box-tiny
+# 自定义
+btop
 
-# 集客 AC：两个目录必须同时在（luci 界面的 LUCI_DEPENDS 依赖 gecoosac
-# 及其 PROVIDES），漏一个依赖就解析失败 → 整包被静默剔除
-luci-app-gecoosac
-gecoosac
-openssl-util
-coreutils-timeout
+luci-app-autoreboot
+luci-i18n-autoreboot-zh-cn
+
+ttyd
+luci-app-ttyd
+luci-i18n-ttyd-zh-cn
+
+luci-theme-aurora
+luci-app-aurora-config
+luci-i18n-aurora-config-zh-cn
+
+luci-mod-dashboard
+luci-i18n-dashboard-zh-cn
 
 # 硬件转发 / 隧道 / BBR 基础链路
 kmod-nf-flow
@@ -40,13 +42,6 @@ kmod-nft-offload
 kmod-nft-tproxy
 kmod-wireguard
 kmod-tcp-bbr
-
-# 防撞车：不启用 tailscale、完整版 sing-box、Airoha 平台包及与 qos-v2 互斥的 qos v1
-!tailscale
-!luci-app-tailscale-community
-!sing-box
-!luci-app-airoha-npu
-!luci-app-rtl9617c-qos
 
 # ---------------------------------------------------------------
 # 以下 80 个包从根目录 .config 自动合并（2026-12-06）
@@ -59,7 +54,6 @@ luci
 uhttpd
 uhttpd-mod-ubus
 luci-mod-system
-luci-theme-argon
 luci-i18n-base-zh-cn
 luci-i18n-firewall-zh-cn
 luci-i18n-package-manager-zh-cn
@@ -69,11 +63,6 @@ ucode-mod-lua
 dnsmasq-full
 dnsmasq_full_ipset
 ip-full
-luci-i18n-frpc-zh-cn
-luci-i18n-zerotier-zh-cn
-luci-i18n-homeproxy-zh-cn
-luci-app-upnp
-luci-i18n-upnp-zh-cn
 kmod-nft-bridge
 kmod-tun
 kmod-sched-cake
@@ -163,8 +152,3 @@ rtl9617c-fxs-h248
 pkg-installer-apk
 pkg-installer
 luci-app-pkg-installer
-
-# ---------------------------------------------------------------
-# Squishy Bird 小游戏（dhxdltx/luci-app-squishybird，src-link feed: squishybird）
-# ---------------------------------------------------------------
-luci-app-squishybird

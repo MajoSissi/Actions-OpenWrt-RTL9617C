@@ -36,24 +36,25 @@ else
 fi
 
 # ---------------------------------------------------------
-# 2. 校验 IPTV 列表已随 files/ 带入
-#    workflow 在上一步已执行 `mv files openwrt/files`，OpenWrt 构建系统会把
-#    files/ 的内容原样覆盖进 rootfs。这里只做存在性与内容校验，出问题早报错。
-#    → 最终固件里的路径：/www/iptv.m3u8
-#    → 访问地址：http://192.168.1.1/iptv.m3u8
+# 2. 修改默认 LuCI 主题为 aurora
 # ---------------------------------------------------------
-IPTV="files/www/iptv.m3u8"
+# 2.1 替换 LuCI collections 中的默认主题依赖（ImmortalWrt 默认为 argon）
+find ./feeds/luci/collections/ -type f -name "Makefile" -exec \
+  sed -i 's/luci-theme-argon/luci-theme-aurora/g; s/luci-theme-bootstrap/luci-theme-aurora/g' {} +
+echo "✅ LuCI collections 默认主题依赖 -> luci-theme-aurora"
 
-if [ -f "$IPTV" ]; then
-  if head -n 1 "$IPTV" | grep -q '^#EXTM3U'; then
-    echo "✅ IPTV 列表已带入: /www/iptv.m3u8 ($(grep -c '^#EXTINF' "$IPTV") 个频道, $(wc -c < "$IPTV") 字节)"
-  else
-    echo "::error::$IPTV 首行不是 #EXTM3U，文件可能损坏"
-    exit 1
-  fi
-else
-  echo "::warning::files/www/iptv.m3u8 不存在，固件将不含 IPTV 列表"
+# 2.2 写入首次开机 uci-defaults 兜底脚本（99- 编号确保最后执行，不被其他主题脚本覆盖）
+mkdir -p files/etc/uci-defaults
+cat << 'EOF' > files/etc/uci-defaults/99-default-theme-aurora
+#!/bin/sh
+if [ -d /www/luci-static/aurora ]; then
+  uci set luci.main.mediaurlbase='/luci-static/aurora'
+  uci commit luci
 fi
+exit 0
+EOF
+chmod +x files/etc/uci-defaults/99-default-theme-aurora
+echo "✅ 已添加首次开机默认主题脚本 -> /luci-static/aurora"
 
 echo "=========================================="
 echo "diy-part2.sh 完成"
