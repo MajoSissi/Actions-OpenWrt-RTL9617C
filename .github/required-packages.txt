@@ -145,10 +145,3 @@ luci-app-rtl9617c-fxs
 luci-i18n-rtl9617c-fxs-zh-cn
 rtl9617c-fxs-h248
 !rtl9617c-fxs-v90d
-
-# ---------------------------------------------------------------
-# IPK/APK 安装器（dhxdltx/IPK-installer，src-git feed: ipk_installer）
-# ---------------------------------------------------------------
-pkg-installer-apk
-pkg-installer
-luci-app-pkg-installer

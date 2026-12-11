@@ -113,17 +113,6 @@ else
 fi
 
 # ---------------------------------------------------------
-# IPK/APK 安装器 feed（dhxdltx/IPK-installer）
-# 顶层就是标准 OpenWrt 包目录，直接 src-git 接入即可；feed 名只能用 \w，
-# 用下划线不用连字符，否则 scripts/feeds 解析 feeds.conf.default 会报语法错。
-# 三个包：luci-app-pkg-installer -> pkg-installer -> pkg-installer-apk。
-# ---------------------------------------------------------
-if ! grep -q 'src-git ipk_installer ' feeds.conf.default; then
-  echo "src-git ipk_installer https://github.com/dhxdltx/IPK-installer.git" >> feeds.conf.default
-  echo "✅ 已追加 IPK 安装器 feed: ipk_installer"
-fi
-
-# ---------------------------------------------------------
 # 插件开关
 # ---------------------------------------------------------
 ADD_THEME_AURORA=true       # Aurora 主题（eamonxg/luci-theme-aurora）
