@@ -40,15 +40,15 @@ on:
         type: choice
         options:
           # ---- rtl9617c（两源码都支持）----
-          # - youhua_pt1500_h10_2p5g
-          # - youhua_pt1500_h01_2p5g
+          - youhua_pt1500_h10_2p5g
+          - youhua_pt1500_h01_2p5g
           - youhua_pt1570_h10_cu_2p5g
-          # - tianyi_tyfza1_2p5g
-          # - youhua_pt1570_r10_4ge
+          - tianyi_tyfza1_2p5g
+          - youhua_pt1570_r10_4ge
           # ---- rtl9617c（仅 crysister/immortalwrt 支持）----
-          # - tianyi_tyfza1_4ge
+          - tianyi_tyfza1_4ge
           - tianyi_tyfza1_2p5g_asic
-          # - tianyi_tyfza1_4ge_asic
+          - tianyi_tyfza1_4ge_asic
           # ---- 全部 ----
           - all
       profile_custom:
@@ -78,9 +78,10 @@ on:
 
   # 定时构建：每天 03:00（北京时间）无条件编一次，不依赖上游有没有更新。
   #
-  # ⚠ schedule 事件**没有 inputs**，所以下面 env 里的
-  #   `github.event.inputs.*` 全是空值，只能靠 || 后面的兜底值。
-  #   定时构建用的机型在 env.PROFILE 那一行显式写着，要改就改那里。
+  # ★★ 定时构建要编哪些机型，去下面 env.SCHEDULE_PROFILES 改，一行一个 ★★
+  #
+  # ⚠ schedule 事件**没有 inputs**，所以 env 里的 `github.event.inputs.*`
+  #   全是空值；定时构建走的是 SCHEDULE_PROFILES，不看 PROFILE。
   #
   # ⚠ 定时构建只在默认分支上使用本文件，改这里要合到 main 才生效。
   schedule:
@@ -129,10 +130,41 @@ env:
   DIY_P2_SH: diy-part2.sh
 
   SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
-  # 机型：下拉选择优先，profile_custom 填了则覆盖（用于 all 之外的临时机型）。
-  # ★ 定时构建（schedule）没有 inputs，用的就是下面这个硬编码值 ——
-  #   想改「每天 03:00 编哪台」只改这一处。改成 all 则一次编完全部机型。
-  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || (github.event_name == 'schedule' && 'youhua_pt1570_h10_cu_2p5g') || 'youhua_pt1500_h10_2p5g' }}
+
+  # =========================================================
+  # ★★★ 定时构建要编的机型：只改这里 ★★★
+  #
+  # 写法（三者等价，一行一个最清楚）：
+  #   SCHEDULE_PROFILES: |
+  #     youhua_pt1570_h10_cu_2p5g
+  #     tianyi_tyfza1_2p5g_asic
+  #
+  # 也可以写成一行，用逗号/空格分隔：
+  #   SCHEDULE_PROFILES: youhua_pt1570_h10_cu_2p5g, tianyi_tyfza1_2p5g_asic
+  #
+  # 只编一台：
+  #   SCHEDULE_PROFILES: youhua_pt1570_h10_cu_2p5g
+  #
+  # 全部机型：
+  #   SCHEDULE_PROFILES: all
+  #
+  # 待验证机型（注释掉的不会被编译，取消注释即可加回）：
+  #   youhua_pt1500_h10_2p5g     （两源码都支持）
+  #   youhua_pt1500_h01_2p5g     （两源码都支持）
+  #   tianyi_tyfza1_2p5g         （两源码都支持）
+  #   youhua_pt1570_r10_4ge      （两源码都支持）
+  #   tianyi_tyfza1_4ge          （仅 crysister/immortalwrt）
+  #   tianyi_tyfza1_4ge_asic     （仅 crysister/immortalwrt）
+  #
+  # ⚠ 不要在同一行里把 all 和具体机型混写。
+  # =========================================================
+  SCHEDULE_PROFILES: |
+    youhua_pt1570_h10_cu_2p5g
+    tianyi_tyfza1_2p5g_asic
+
+  # 手动触发用的机型（下拉选择优先，profile_custom 填了则覆盖）。
+  # 定时构建（schedule）不走这里，走上面的 SCHEDULE_PROFILES。
+  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || 'youhua_pt1500_h10_2p5g' }}
   CONFIG_NAME: ${{ github.event.inputs.config_file || 'auto' }}
 
   UPLOAD_BIN_DIR: false
@@ -172,17 +204,27 @@ jobs:
         echo "Runner    : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
 
-        # ── 机型写法 ──────────────────────────────────────────────
+        # ── 机型来源 ──────────────────────────────────────────────
+        #   定时（schedule） → env.SCHEDULE_PROFILES（一行一个，或逗号/空格分隔）
+        #   手动 / 其他      → profile_custom ＞ profile 下拉 ＞ 兜底
+        #
+        # ── 机型写法（两边都支持）──────────────────────────────
         #   all                        → 全部机型（CONFIG_TARGET_ALL_PROFILES=y）
         #   youhua_pt1570_h10_cu_2p5g  → 单机型
-        #   a,b   /   a b   /   a+b    → 指定多个机型（逗号/空格/加号/分号分隔）
-        #
-        # 默认取 profile 下拉；profile_custom 填了则覆盖（可写多个）。
-        # 注意：CONFIG_TARGET_ALL_PROFILES 是「全部机型」开关；
-        # 想只编其中若干台，就用这里的多机型列表，下面会逐台勾中。
-        NORM=$(printf '%s' "${PROFILE}" | tr ',+;' '   ' | tr -s ' \t' ' ' | sed 's/^ //; s/ $//')
+        #   a,b   /   a b   /   a+b    → 多个机型（逗号/空格/加号/分号/换行分隔）
+        RAW="${PROFILE}"
+        if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+          RAW="${SCHEDULE_PROFILES}"
+          echo "触发方式  : schedule（机型取自 SCHEDULE_PROFILES）"
+        else
+          echo "触发方式  : ${GITHUB_EVENT_NAME}"
+        fi
+
+        # 换行 / 回车 / ,+; 统一当分隔符，再压缩多余空白
+        NORM=$(printf '%s' "${RAW}" | tr '\n\r' '  ' | tr ',+;' '   ' \
+                 | tr -s ' \t' ' ' | sed 's/^ *//; s/ *$//')
         if [ -z "${NORM}" ]; then
-          echo "::error::机型为空"
+          echo "::error::机型为空（schedule 用 SCHEDULE_PROFILES，手动用 profile/profile_custom）"
           exit 1
         fi
 
@@ -202,7 +244,9 @@ jobs:
         fi
 
         # 归一化后写回环境变量，后续步骤统一用 PROFILES / PROFILE_MODE
+        # （PROFILE 也一并写回：单机型时 Load custom configuration 要靠它找 configs/<机型>.config）
         echo "PROFILES=${NORM}" >> "$GITHUB_ENV"
+        echo "PROFILE=${NORM}" >> "$GITHUB_ENV"
         echo "PROFILE_MODE=${MODE}" >> "$GITHUB_ENV"
         echo "机型模式  : ${MODE}"
         echo "机型列表  : ${NORM}"
