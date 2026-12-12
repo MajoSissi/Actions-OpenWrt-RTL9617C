@@ -38,6 +38,8 @@ luci-i18n-aurora-config-zh-cn
 luci-mod-dashboard
 luci-i18n-dashboard-zh-cn
 
+luci-app-run
+
 # 硬件转发 / 隧道 / BBR 基础链路
 kmod-nf-flow
 kmod-nft-offload

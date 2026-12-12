@@ -58,78 +58,17 @@
 | `tianyi_tyfza1_4ge_asic`（仅 ImmortalWrt） | 天邑 Tianyi TYFZA1 (4GE ASIC) | 4GE ASIC 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248；**仅 ImmortalWrt 源码支持** |
 | `all` | 以上全部机型 | 一次编译所选源码支持的全部 RTL9617C 机型 |
 
-> 注：标注"仅 ImmortalWrt"的 3 个机型只在 `crysister/rtl9617c-immortalwrt` 的设备表里定义；用默认的 `lyq1996/rtl9617c-openwrt` 构建会在参数校验阶段直接报错并提示切换源码。`fork` 源码不做机型限制，请自行确认设备表。
-
 ---
 
 ## 内置能力与插件
 
-### 1. RTL9617C 原生硬件栈（来自主仓与 `feeds/rtl9617c`）
+### RTL9617C 原生硬件栈（来自主仓与 `feeds/rtl9617c`）
 
 - **10G-PON 原生协议栈**：`rtl9617c-pon-control`（C11 + Rust OMCI/OAM）+ `luci-app-rtl9617c-pon`（光功率 DDMI 遥测、LOID/SN 认证、CPU 调频、IPTV & 组播页）
 - **双核 800 MHz PE0/PE1 协处理器卸载**：`rtl9617c-pe-offload` + `luci-app-rtl9617c-pe`（FQ-CoDel / IPSec ESP / SRv6 / IPTV 组播硬件直发 / 闲时自动关钟省电）
 - **智能硬件流控与首包 DPI（v2）**：`luci-app-rtl9617c-qos-v2`（TLS/QUIC SNI 首包识别、8-VoQ 硬件队列、POL2 硬件限速与流量审计；与 v1 `luci-app-rtl9617c-qos` 互斥）
 - **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nf-conntrack-bridge`、`kmod-nft-tproxy`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
 - **首页增强**：编译期自动执行 `feeds/rtl9617c/apply-luci-patches.sh`，在 LuCI 首页展示 SoC 温度与 TRNG 硬件熵源
-
-### 2. 附加插件组合
-
-| 插件 | 本体 / 关键依赖 | 来源说明 |
-|---|---|---|
-| `luci-app-frpc` | `frpc` | 官方 OpenWrt `luci` / `packages` feed |
-| `luci-app-zerotier` | `zerotier` | `zerotier` 来自官方 `packages`；官方 `luci` 缺界面，由 `diy-part1.sh` 从 `immortalwrt/luci` 稀疏拉取并修正 `luci.mk` 路径 |
-| `luci-app-homeproxy` | `sing-box-tiny`、`firewall4`、`kmod-nft-tproxy`、`ucode-mod-digest` | `sing-box-tiny` 来自官方 `packages`（精简版，去掉 `libcronet`，保留 QUIC/uTLS/gVisor/Clash API）；由 `diy-part1.sh` 从 `immortalwrt/homeproxy` 拉取界面 |
-| `luci-app-gecoosac` | `gecoosac`、`openssl-util`、`coreutils-timeout` | 由 `diy-part1.sh` 从 `laipeng668/luci-app-gecoosac` 展平拷贝并修正 `LICENSE` 路径 |
-| `luci-app-upnp` | `miniupnpd` | 官方 OpenWrt `luci` / `packages` feed |
-
-> 若将 `source` 切换为 `crysister/rtl9617c-immortalwrt`（其 feeds 自带 `immortalwrt/luci`），`diy-part1.sh` 会自动检测并跳过重复克隆 `luci-app-homeproxy` 与 `luci-app-zerotier`，避免重名包冲突。
-
-### 3. IPTV 与组播说明
-
-- **已自带**：内核 `rtl9617c-fe` 硬件组播转发、PE 协处理器 IPTV 组播直发、`luci-app-rtl9617c-pon` 内置「IPTV & 组播」页面（查看 OLT 组播通道、开关网桥 IGMP snooping / querier），以及随 `files/` 打入固件的 `/www/iptv.m3u8`（访问 `http://192.168.1.1/iptv.m3u8`）。
-- **未默认预装**：不包含 `udpxy` / `luci-app-udpxy`（UDP 转 HTTP 单播）和 `igmpproxy`（三层路由组播代理）；如有需要可在 `configs/rtl9617c.config` 中追加对应包（官方 OpenWrt feeds 均有提供）。
-
----
-
-## 目录说明
-
-| 路径 | 作用 |
-|---|---|
-| `.github/workflows/openwrt-builder.yml` | **固件构建**（拉源码 → `diy-part1.sh` → feeds 与 submodule → 配置 → 校验关键包 → 工具链/下载缓存 → 编译 → 发布 Release） |
-| `.github/workflows/toolchain-builder.yml` | **工具链构建**（只编 `tools/` + 工具链并存缓存） |
-| `.github/workflows/update-checker.yml` | 上游提交定时巡检（每 6 小时检查，只发 Summary 提醒，不自动触发构建） |
-| `.github/actions/build-env/action.yml` | 宿主机编译环境准备（apt 依赖 + `clang`/`lld`/`llvm` + Rust `aarch64-unknown-linux-musl` + 时区 + `/workdir`） |
-| `.github/scripts/toolchain-fingerprint.sh` | **工具链指纹算法**，两个构建 workflow 共用 |
-| `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
-| `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
-| `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
-| `diy-part1.sh` | feeds update 前拉取 `homeproxy` / `luci-app-zerotier` / `gecoosac` 到 `package/custom` |
-| `diy-part2.sh` | 配置加载后设置默认时区 `Asia/Shanghai` 并校验 `files/www/iptv.m3u8` |
-| `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
-| `.config` | 与 `configs/rtl9617c.config` 同步的兜底配置 |
-
----
-
-## 客制化与编译依赖注意点
-
-### 1. 默认值策略（`diy-part2.sh`）
-
-| 项目 | 行为 |
-|---|---|
-| 时区 | 修改为 **Asia/Shanghai (`CST-8`)** |
-| IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 默认 LAN / 主机名 / 版本号 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
-| CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
-
-### 2. RTL9617C 专属宿主机工具链依赖（已在 `build-env` 自动配置）
-
-- **Rust `cargo` + `aarch64-unknown-linux-musl`**：`rtl9617c-pon-control` 编译原生 Rust OMCI 库所需。
-- **`clang` + `lld` + `llvm`**：`rtl9617c-wfo-firmware` 每次构建从源码实时编译 Taroko MIPS32 无线卸载固件 `pe-radio.bin` 所需。
-
-### 3. 缓存机制
-
-- **工具链缓存（`toolchain-v3-<fingerprint>`）**：缓存 `staging_dir/host`、`staging_dir/toolchain-*`、`build_dir/toolchain-*`、`build_dir/host` 四块目录，并在恢复后将戳记统一推进到未来 6 小时，确保命中后真正跳过 tools 与工具链编译（省 20~40 分钟）。
-- **下载缓存（`dl-<hash>`）**：只对 `.config` 中非注释生效行做 `LC_ALL=C sort | md5sum` 计算 key，避免 feeds 包增删导致缓存频繁失效；清理残缺文件限定在 `dl/` 顶层，避免误删 `dl/go-mod-cache/`。
 
 ---
 
@@ -144,9 +83,6 @@
 - [LazuliKao/openwrt-fttr](https://github.com/LazuliKao/openwrt-fttr/tree/main) —— TYFZA1 Rust FTTR 后端 + Cane 2.5G FPGA 驱动（`main`，TYFZA1 优化已合入）
 - [crysister/luci-app-rtl9617c-fttr](https://github.com/crysister/luci-app-rtl9617c-fttr/tree/package) —— 配套 FTTR LuCI 控制中心
 - [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) —— GitHub Actions workflow 模板
-- [immortalwrt/homeproxy](https://github.com/immortalwrt/homeproxy) / [laipeng668/luci-app-gecoosac](https://github.com/laipeng668/luci-app-gecoosac) —— 附加插件
-- [dhxdltx/IPK-installer](https://github.com/dhxdltx/IPK-installer) —— 设备端 IPK/APK 安装器（含 LuCI 页面，支持 apk 系统上 IPK→APK 转换安装）
-- [dhxdltx/luci-app-squishybird](https://github.com/dhxdltx/luci-app-squishybird) —— LuCI 内置的 Flappy Bird 风格小游戏
 
 ## License
 

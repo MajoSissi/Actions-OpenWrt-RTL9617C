@@ -5,7 +5,6 @@
 # Description: RTL9617C OpenWrt DIY script part 2（在 .config 加载之后运行，cwd = openwrt 根目录）
 #
 #   1) 时区 Asia/Shanghai (CST-8)
-#   2) 校验 files/www/iptv.m3u8 是否被带入（只校验，不生成）
 #
 # 本仓库原则：**除下面这两项，其余全部保持 ponwrt 上游默认**。
 #   - 不改默认 LAN 地址（上游 192.168.1.1）

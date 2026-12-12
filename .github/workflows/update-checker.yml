@@ -2,7 +2,7 @@
 # https://github.com/P3TERX/Actions-OpenWrt
 #
 # File: .github/workflows/update-checker.yml
-# Description: Source code update checker（只提醒，不自动构建）
+# Description: Source code update checker（上游有新提交 → 自动触发 Builder 编指定机型）
 #
 # Copyright (c) 2019-2024 P3TERX <https://p3terx.com>
 #
@@ -13,36 +13,56 @@
 name: Update Checker
 
 env:
-  # 跟随 lyq1996/rtl9617c-openwrt 上游；有新的提交时只发提醒，不自动触发构建
+  # 跟随 crysister/rtl9617c-immortalwrt 上游；有新提交时自动触发 openwrt-builder
   REPO_URL: https://github.com/crysister/rtl9617c-immortalwrt
-  REPO_BRANCH: refactor
+  REPO_BRANCH: master
+  # 自动触发的 Builder 及其 source 参数（必须与 REPO_URL 对应，否则编的不是同一棵树）
+  BUILDER_WORKFLOW: openwrt-builder.yml
+  BUILD_SOURCE: crysister/rtl9617c-immortalwrt
+  BUILD_BRANCH_INPUT: auto
+  # 机型列表已移到 jobs.dispatch.strategy.matrix.profile（真正的 YAML 列表）。
+  # 原因：GitHub Actions 的 env 只接受字符串标量，写不了 `- x` 这种序列；
+  # strategy.matrix 是 workflow 里唯一能声明列表的地方。
 
 on:
   workflow_dispatch:
   schedule:
-    # 每 6 小时检查一次。cron 用 UTC，`0 */6 * * *` = UTC 0/6/12/18 点。
-    # ⚠ schedule 只在默认分支（main）上的 workflow 文件生效。
     - cron: 0 */6 * * *
+      timezone: Asia/Shanghai
 
-# 最小权限：本工作流只做「读上游 + 读缓存」，不写仓库、不发 dispatch、
-# 不删运行记录，所以 contents: read 就够。
-# （上一版因为要发 repository_dispatch 才需要 contents: write，现已去掉。）
+# 本工作流要「读上游 + 读缓存 + 触发 Builder」，所以需要 actions: write。
+# 不需要 contents: write（不再发 repository_dispatch，也不改本仓库文件）。
 permissions:
   contents: read
+  actions: write
 
 jobs:
+  # ---------------------------------------------------------------
+  # 1) 检测上游是否有新提交（只读上游 + 查缓存，不写任何东西）
+  # ---------------------------------------------------------------
   check:
     # 钉版本而不是 ubuntu-latest：
     #   ubuntu-latest 2026-11 起正在切 Ubuntu 26.04（实测某个 run 跑在 26.04.1 上），
     #   而两个编译 workflow 钉的是 ubuntu-24.04。这里只用 git + API，钉住更可控。
     runs-on: ubuntu-24.04
+    # 后面的 job 通过这两个输出决定要不要触发构建、该记哪个提交
+    outputs:
+      changed: ${{ steps.state.outputs.changed }}
+      commitHash: ${{ steps.getHash.outputs.commitHash }}
+      shortHash: ${{ steps.getHash.outputs.shortHash }}
+      subject: ${{ steps.getHash.outputs.subject }}
+      date: ${{ steps.getHash.outputs.date }}
 
     steps:
 
     - name: Get Commit Hash
       id: getHash
       run: |
-        git clone --depth 1 $REPO_URL -b $REPO_BRANCH .
+        # 上游 clone 到临时目录，不要落在 $GITHUB_WORKSPACE（"."）。
+        # 否则 gh CLI 会把 cwd 的 origin 认成目标仓库，
+        # `gh workflow run` 就会把 dispatch 打到上游仓库去（必然 404/403）。
+        git clone --depth 1 "$REPO_URL" -b "$REPO_BRANCH" "$RUNNER_TEMP/upstream"
+        cd "$RUNNER_TEMP/upstream"
         HASH=$(git rev-parse HEAD)
         echo "commitHash=$HASH" >> "$GITHUB_OUTPUT"
         echo "shortHash=${HASH:0:8}" >> "$GITHUB_OUTPUT"
@@ -53,43 +73,124 @@ jobs:
 
     - name: Compare Commit Hash
       id: cacheHash
+      # 用 restore 而不是 cache：restore 没有 post 保存动作，缓存改由 report job
+      # 显式 save。这样「dispatch 失败 → 不标记已处理 → 下一轮自动重试」才能成立。
       # v5 = Node 24 运行时。v4 是 Node 20，已被 GitHub 弃用并强制降级执行 + 告警。
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: .commitHash
         key: commitHash_${{ steps.getHash.outputs.commitHash }}
 
-    # ⚠ 这里刻意「不」发 repository_dispatch。
-    #
-    # 原因：repository_dispatch 只能触发默认分支（main）上的 workflow，API 没有
-    # 指定 ref 的选项。而本仓库的三条分支是：
-    #   main          = 纯上游镜像 + 无插件（纯净基线）
-    #   for-zhangbin  = frpc + zerotier + homeproxy + gecoosac
-    #   for-maym      = homeproxy + tailscale-community
-    # 自动构建只可能打到 main，产出的是不带插件的固件，对你没实际用处；
-    # 反而每次上游更新都白烧一次 Actions 时长（main 一编就是 1 小时起）。
-    #
-    # 所以这里改成：检测到新提交 → 写 Summary + 打一条 ⚠️ warning 注解，
-    # 由人工去 Actions 页面手动挑分支触发 PonWrt Builder。
-    - name: Save New Commit Hash
-      if: steps.cacheHash.outputs.cache-hit != 'true'
+    - name: Compute state
+      id: state
       env:
-        COMMIT_HASH: ${{ steps.getHash.outputs.commitHash }}
+        HIT: ${{ steps.cacheHash.outputs.cache-hit }}
       run: |
-        echo "${COMMIT_HASH}" | tee .commitHash
+        if [ "$HIT" = "true" ]; then
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          {
+            echo "## ✅ 上游无变化"
+            echo ""
+            echo "上游仍停在已构建过的提交，本轮不触发构建。"
+          } >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        fi
 
-    - name: Report update
-      if: steps.cacheHash.outputs.cache-hit != 'true'
+    # ------------------------------------------------------------------
+    # 2) 按机型触发 Builder（每个机型一个 matrix 分支，并发执行）
+    #
+    # ⚠ 为什么用 `gh workflow run --ref` 而不是 repository_dispatch：
+    #
+    #   repository_dispatch 只能触发**默认分支**上的 workflow，API 没有指定 ref
+    #   的选项；而 workflow_dispatch 接口（gh workflow run --ref）可以指定分支、
+    #   并且能带 inputs。本仓库按分支维护不同的插件组合（required-packages.txt
+    #   也是按分支各一份），所以要确保「检测哪个分支的上游 → 就触发哪个分支的
+    #   Builder」，用 --ref 最直接。
+    #
+    #   失败时**故意**让 job 失败：缓存只在 report job 里、且所有机型都成功后才
+    #   保存 → 这个提交下一轮会被重新检测并重试，不会出现「触发失败一次，
+    #   这个提交就永远不编了」。
+    # ------------------------------------------------------------------
+  dispatch:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    # 一个机型失败不要连坐另一个机型
+    strategy:
+      fail-fast: false
+      matrix:
+        # ★ 自动构建的机型列表：就是这里，加减机型直接改这个 YAML 列表。
+        #   值必须是 openwrt-builder.yml 中 profile.options 的成员，
+        #   否则 API 报 422（workflow_dispatch 的 choice 输入不接受列表外的值）。
+        profile:
+          - youhua_pt1570_h10_cu_2p5g
+          - tianyi_tyfza1_2p5g_asic
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REF_NAME: ${{ github.ref_name }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+    - name: Trigger Builder
+      run: |
+        set -euo pipefail
+
+        # 目标仓库必须显式给 --repo：本 job 的 cwd 是调用方仓库的工作区，
+        # 但显式指定可避免任何推断歧义（尤其当 checkout 被省略时）。
+        TARGET_REPO="${GITHUB_REPOSITORY}"
+
+        echo "目标仓库  : ${TARGET_REPO}"
+        echo "触发分支  : ${REF_NAME}"
+        echo "机型      : ${PROFILE}"
+
+        # Builder 的 workflow_dispatch inputs 全部显式给值，避免依赖默认值：
+        #   source/branch = 本工作流正在跟踪的上游（branch=auto 由 Builder 自己映射）
+        #   soc/config_file 固定；upload_release 发版；reuse_toolchain 吃缓存
+        gh workflow run "${BUILDER_WORKFLOW}" \
+          --repo "${TARGET_REPO}" \
+          --ref "${REF_NAME}" \
+          -f source="${BUILD_SOURCE}" \
+          -f branch="${BUILD_BRANCH_INPUT}" \
+          -f soc="rtl9617c" \
+          -f profile="${PROFILE}" \
+          -f config_file="auto" \
+          -f upload_release="true" \
+          -f reuse_toolchain="true"
+
+        echo "✅ 已触发 ${BUILDER_WORKFLOW} @ ${REF_NAME}：${PROFILE}"
+
+    - name: 记录结果
+      if: always()
+      env:
+        RESULT: ${{ job.status }}
+      run: |
+        echo "### \`${PROFILE}\` — ${RESULT}" >> "$GITHUB_STEP_SUMMARY"
+        if [ "${RESULT}" != "success" ]; then
+          echo "::warning title=自动触发失败::${PROFILE} 未能提交构建，请手动触发 ${BUILDER_WORKFLOW}。"
+        fi
+
+  # ------------------------------------------------------------------
+  # 3) 汇报本轮结果；只有全部机型都触发成功，才把这个提交标记为「已处理」
+  # ------------------------------------------------------------------
+  report:
+    needs: [check, dispatch]
+    # 上游无变化时不需要汇报；dispatch 被跳过时（changed=false）也不会进来
+    if: always() && needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      COMMIT_HASH: ${{ needs.check.outputs.commitHash }}
+      SHORT_HASH: ${{ needs.check.outputs.shortHash }}
+      COMMIT_DATE: ${{ needs.check.outputs.date }}
       # 提交标题由第三方仓库控制，可能含反引号 / $ / 引号。
       # 一律通过 env 传入，绝不能直接展开进 run 的脚本正文里。
-      env:
-        COMMIT_HASH: ${{ steps.getHash.outputs.commitHash }}
-        SHORT_HASH: ${{ steps.getHash.outputs.shortHash }}
-        COMMIT_DATE: ${{ steps.getHash.outputs.date }}
-        COMMIT_SUBJECT: ${{ steps.getHash.outputs.subject }}
+      COMMIT_SUBJECT: ${{ needs.check.outputs.subject }}
+      REF_NAME: ${{ github.ref_name }}
+      DISPATCH_RESULT: ${{ needs.dispatch.result }}
+    steps:
+    - name: Report
       run: |
         {
-          echo "## ⚠️ RTL9617C OpenWrt 上游有新的提交"
+          echo "## 🚀 RTL9617C OpenWrt 上游有新的提交"
           echo ""
           echo "| 项 | 值 |"
           echo "| --- | --- |"
@@ -97,22 +198,38 @@ jobs:
           echo "| 新提交 | \`${COMMIT_HASH}\` |"
           echo "| 提交时间 | \`${COMMIT_DATE}\` |"
           echo "| 摘要 | ${COMMIT_SUBJECT//|/\\|} |"
+          echo "| 构建分支 | \`${REF_NAME}\` |"
           echo ""
-          echo "本工作流只做提醒，不自动触发构建。请手动触发："
-          echo ""
-          echo "- [RTL9617C OpenWrt Builder](../../actions/workflows/openwrt-builder.yml) — 选机型编译"
-          echo "- [Toolchain Builder](../../actions/workflows/toolchain-builder.yml) — 上游换了工具链版本时先编工具链"
+          if [ "${DISPATCH_RESULT}" = "success" ]; then
+            echo "已全部触发 [RTL9617C OpenWrt Builder](../../actions/workflows/openwrt-builder.yml)。"
+          else
+            echo "❌ 有机型未能提交构建（见 \`dispatch\` job 日志），请在 Actions 页面手动触发："
+            echo ""
+            echo "\`${BUILDER_WORKFLOW}\` @ \`${REF_NAME}\`"
+            echo ""
+            echo "本轮不标记该提交为已处理，下一轮巡检会自动重试。"
+          fi
         } >> "$GITHUB_STEP_SUMMARY"
 
-        echo "::warning title=RTL9617C 上游有更新::新提交 ${SHORT_HASH} — ${COMMIT_SUBJECT}。请手动触发 RTL9617C OpenWrt Builder。"
+        if [ "${DISPATCH_RESULT}" = "success" ]; then
+          echo "::notice title=RTL9617C 上游有更新::新提交 ${SHORT_HASH} — ${COMMIT_SUBJECT}。已自动触发构建。"
+        else
+          echo "::warning title=RTL9617C 上游有更新（自动触发失败）::新提交 ${SHORT_HASH} — ${COMMIT_SUBJECT}。请手动触发 RTL9617C OpenWrt Builder。"
+        fi
 
-    - name: Report no change
-      if: steps.cacheHash.outputs.cache-hit == 'true'
-      env:
-        COMMIT_HASH: ${{ steps.getHash.outputs.commitHash }}
-      run: |
-        {
-          echo "## ✅ 上游无变化"
-          echo ""
-          echo "\`${COMMIT_HASH}\` 已经构建过，跳过。"
-        } >> "$GITHUB_STEP_SUMMARY"
+    # 只有全部机型都触发成功才写缓存标记。
+    # job 失败时本 step 跑不到 → 缓存不写 → 下一轮重新检测并重试。
+    - name: Mark commit as handled
+      if: needs.dispatch.result == 'success'
+      run: echo "${COMMIT_HASH}" > .commitHash
+
+    - name: Save commit hash cache
+      # 用 save 配合 check job 里的 restore：分离式缓存，才能做到「失败不落盘」。
+      # （单步 actions/cache 会在 job 结束时无条件 post-save，失败也会标记已处理。）
+      # v5 = Node 24 运行时。
+      if: needs.dispatch.result == 'success'
+      uses: actions/cache/save@v5
+      with:
+        path: .commitHash
+        key: commitHash_${{ needs.check.outputs.commitHash }}
+

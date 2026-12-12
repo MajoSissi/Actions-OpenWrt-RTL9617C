@@ -7,10 +7,6 @@
 # 本仓库（Actions-OpenWrt-RTL9617C）用途：
 #   把 lyq1996/rtl9617c-openwrt（默认 refactor 分支）编成固件，内置常用插件组合：
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
-#     - luci-app-frpc + frpc（官方 luci / packages feed）
-#     - luci-app-zerotier（官方 OpenWrt luci 缺此包，从 immortalwrt/luci 稀疏拉取）+ zerotier（官方 packages feed）
-#     - luci-app-homeproxy（官方 OpenWrt luci 缺此包，从 immortalwrt/homeproxy 拉取）+ sing-box（官方 packages feed）
-#     - gecoosac + luci-app-gecoosac（laipeng668/luci-app-gecoosac）
 #
 
 set -o pipefail
@@ -45,6 +41,84 @@ clone() {  # clone <url> <dir> [branch]
     return 0
   fi
   echo "::error::克隆失败: $url"
+  return 1
+}
+
+# clone_dir <url> <dest> [-b <branch>] <subdir>
+#   只取仓库中的某个子目录到本地 <dest>（sparse-checkout，不拉整仓历史/大文件）。
+#   <subdir> 以仓库根目录为基准，可写 "/luci-app-run" 或 "luci-app-run"。
+#   例：clone_dir https://github.com/wukongdaily/luci-app-run.git \
+#                "$PKG_DIR/luci-app-run" -b master "/luci-app-run"
+clone_dir() {
+  local url="" dest="" br="" sub=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -b|--branch) br="$2"; shift 2 ;;
+      -*) echo "::error::clone_dir 未知参数: $1"; return 1 ;;
+      *)
+        if [ -z "$url" ]; then url="$1"
+        elif [ -z "$dest" ]; then dest="$1"
+        elif [ -z "$sub" ]; then sub="$1"
+        else echo "::error::clone_dir 参数过多: $1"; return 1
+        fi
+        shift ;;
+    esac
+  done
+  local sub_rel="${sub#/}"; sub_rel="${sub_rel%/}"
+  if [ -z "$url" ] || [ -z "$dest" ] || [ -z "$sub_rel" ]; then
+    echo "::error::用法: clone_dir <url> <dest> [-b <branch>] <subdir>"
+    return 1
+  fi
+
+  if [ -d "$dest" ]; then
+    echo "已存在，跳过: $dest"
+    return 0
+  fi
+
+  local tmp log rc=0 ok=0
+  tmp="$(mktemp -d)" || return 1
+  log="$tmp/clone.log"
+  echo "--- git clone (sparse) $url${br:+ [$br]} /$sub_rel -> $dest ---"
+
+  # 注意：不要把 git clone 输出接管道，否则 $? 变成 tail 的退出码。
+  if [ -n "$br" ]; then
+    git clone --depth 1 --filter=blob:none --sparse -b "$br" "$url" "$tmp/repo" >"$log" 2>&1
+  else
+    git clone --depth 1 --filter=blob:none --sparse "$url" "$tmp/repo" >"$log" 2>&1
+  fi
+  rc=$?
+  tail -3 "$log" 2>/dev/null
+
+  # 老版本 git 不支持 --filter/--sparse 时退回普通浅克隆（仍只拷出需要的子目录）
+  if [ "$rc" -ne 0 ]; then
+    echo "--- 稀疏克隆失败（rc=$rc），退回普通浅克隆 ---"
+    rm -rf "$tmp/repo"
+    if [ -n "$br" ]; then
+      git clone --depth 1 -b "$br" "$url" "$tmp/repo" >"$log" 2>&1
+    else
+      git clone --depth 1 "$url" "$tmp/repo" >"$log" 2>&1
+    fi
+    rc=$?
+    tail -3 "$log" 2>/dev/null
+  fi
+
+  if [ "$rc" -eq 0 ]; then
+    # --filter 克隆默认已 sparse；普通克隆时该命令也会顺便裁掉其它文件
+    git -C "$tmp/repo" sparse-checkout set "$sub_rel" >>"$log" 2>&1
+    tail -3 "$log" 2>/dev/null
+    if [ -d "$tmp/repo/$sub_rel" ]; then
+      mkdir -p "$(dirname "$dest")"
+      mv "$tmp/repo/$sub_rel" "$dest"
+      ok=1
+    fi
+  fi
+  rm -rf "$tmp"
+
+  if [ "$ok" = "1" ]; then
+    echo "✅ 已提取子目录: $sub_rel -> $dest"
+    return 0
+  fi
+  echo "::error::clone_dir 失败: $url ($sub_rel)"
   return 1
 }
 
@@ -116,6 +190,7 @@ fi
 # 插件开关
 # ---------------------------------------------------------
 ADD_THEME_AURORA=true       # Aurora 主题（eamonxg/luci-theme-aurora）
+ADD_LUCI_APP_RUN=true       # luci-app-run（wukongdaily/luci-app-run，上传并运行 .run/.sh/.ipk/.apk）
 
 # ---------------------------------------------------------
 # Theme Aurora
@@ -123,6 +198,15 @@ ADD_THEME_AURORA=true       # Aurora 主题（eamonxg/luci-theme-aurora）
 if [ "$ADD_THEME_AURORA" = "true" ]; then
   clone https://github.com/eamonxg/luci-theme-aurora "$PKG_DIR/luci-theme-aurora" master
   clone https://github.com/eamonxg/luci-app-aurora-config.git "$PKG_DIR/luci-app-aurora-config" master
+fi
+
+# ---------------------------------------------------------
+# luci-app-run
+# 包体在仓库子目录 luci-app-run/ 下，用 clone_dir 只取该目录。
+# 依赖 luci.mk（feeds/luci 提供），所以必须在 feeds update 之后才会被识别。
+# ---------------------------------------------------------
+if [ "$ADD_LUCI_APP_RUN" = "true" ]; then
+  clone_dir https://github.com/wukongdaily/luci-app-run.git "$PKG_DIR/luci-app-run" -b master "/luci-app-run"
 fi
 
 echo "=========================================="
