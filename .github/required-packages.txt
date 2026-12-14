@@ -123,19 +123,21 @@ libstdcpp
 libpthread
 librt
 kmod-ovpn-backports
+squashfs-tools-unsquashfs
+
+# ---------------------------------------------------------------
+# 状态页温度挂件（rtl9617c_toys feed）
+# ---------------------------------------------------------------
+luci-app-rtl9617c-status-temp
 
 # ---------------------------------------------------------------
 # FTTR 插件（设备：天邑 TYFZA1 / RTL9617C）
 # 后端 LazuliKao/openwrt-fttr @ feat/tianyi-tyfza1
 # 界面 crysister/luci-app-rtl9617c-fttr @ package
 # ---------------------------------------------------------------
-openwrt-fttr
-luci-app-fttr
-kmod-tyfza1-cane-fpga
-squashfs-tools-unsquashfs
+!openwrt-fttr
+!luci-app-fttr
+!kmod-tyfza1-cane-fpga
 !tyfza1-fttr-olt
 
-# ---------------------------------------------------------------
-# 状态页温度挂件（rtl9617c_toys feed）
-# ---------------------------------------------------------------
-luci-app-rtl9617c-status-temp
+!luci-app-rtl9617c-iptv-v2

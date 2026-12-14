@@ -162,10 +162,7 @@ env:
   #
   # ⚠ 不要在同一行里把 all 和具体机型混写。
   # =========================================================
-  SCHEDULE_PROFILES: |
-    youhua_pt1570_h10_cu_2p5g
-    youhua_pt1570_h10_ct_2p5g
-    tianyi_tyfza1_2p5g_asic
+  SCHEDULE_PROFILES: tianyi_tyfza1_2p5g_asic
 
   # 手动触发用的机型（下拉选择优先，profile_custom 填了则覆盖）。
   # 定时构建（schedule）不走这里，走上面的 SCHEDULE_PROFILES。
