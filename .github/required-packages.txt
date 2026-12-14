@@ -141,3 +141,7 @@ luci-app-rtl9617c-status-temp
 !tyfza1-fttr-olt
 
 !luci-app-rtl9617c-iptv-v2
+!luci-app-rtl9617c-iptv-v2
+!rtl9617c-iptv-m2u-joiner
+!rtl9617c-iptv-msd
+!luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
