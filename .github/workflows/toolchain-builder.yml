@@ -34,13 +34,6 @@ on:
         description: '源码分支（auto=按 source 自动匹配：lyq1996→refactor，crysister→master；也可手填覆盖）'
         required: false
         default: 'auto'
-      soc:
-        description: 'SoC 平台'
-        required: true
-        default: 'rtl9617c'
-        type: choice
-        options:
-          - rtl9617c
       force_rebuild:
         description: '强制重编（忽略已有缓存）'
         required: true
@@ -67,7 +60,7 @@ env:
   # 默认走 lyq1996/rtl9617c-openwrt；crysister 为 ImmortalWrt 树；fork 指你自己的镜像
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'https://github.com/crysister/rtl9617c-immortalwrt' || 'https://github.com/lyq1996/rtl9617c-openwrt') }}
   REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
-  SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
+  SOC: rtl9617c
   # 定时触发时无论输入如何都强制重编并刷新缓存；手动触发看 force_rebuild 输入。
   FORCE_REBUILD: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.force_rebuild || 'false' }}
   TZ: Asia/Shanghai
@@ -97,10 +90,6 @@ jobs:
         echo "当前分支: ${GITHUB_REF_NAME}"
         echo "Runner  : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
-        case "${SOC}" in
-          rtl9617c) ;;
-          *) echo "::error::不支持的 SoC: ${SOC}"; exit 1 ;;
-        esac
         if [ ! -e "configs/${SOC}.config" ]; then
           echo "::error::找不到 configs/${SOC}.config —— 无法确定 GCC 版本"
           exit 1
