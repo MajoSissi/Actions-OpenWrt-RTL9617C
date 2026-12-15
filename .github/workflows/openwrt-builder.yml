@@ -236,6 +236,12 @@ jobs:
         sed -i -E "/^CONFIG_TARGET_MULTI_PROFILE|^# CONFIG_TARGET_MULTI_PROFILE/d" .config
         sed -i -E "/^CONFIG_TARGET_PER_DEVICE_ROOTFS|^# CONFIG_TARGET_PER_DEVICE_ROOTFS/d" .config
 
+        # 基础配置末尾若缺少换行，追加的第一行会和最后一行粘连（如 `...=NCONFIG_TARGET_...=y`），
+        # 导致下面的唯一性检查 grep 到 0 处。先补一个换行兜底。
+        if [ -n "$(tail -c 1 .config)" ]; then
+          echo "" >> .config
+        fi
+
         {
           echo "CONFIG_TARGET_rtl9617c=y"
           echo "CONFIG_TARGET_rtl9617c_generic=y"
