@@ -25,10 +25,9 @@
    - **source**：默认 `lyq1996/rtl9617c-openwrt`（也可选 `crysister/rtl9617c-immortalwrt` 或 `fork`）
    - **branch**：默认 `auto`，**按 `source` 自动切换**（`lyq1996` → `refactor`，`crysister` → `master`），无需手动修改；需要编指定分支时才手填覆盖
    - **soc**：`rtl9617c`
-   - **profile**：下拉选机型；选 `all` = 所选源码支持的全部 9 款机型一起编
-   - **profile_custom**：一般留空；上游新增下拉里还没有的机型时才填，**填了会覆盖上面的选择**
-   - **config_file**：`auto`（自动加载 `configs/rtl9617c.config`）
-   - **reuse_toolchain**：`true`（默认）= 命中缓存跳过工具链；`false` = 强制重编工具链
+   - **all_devices**：布尔勾选框，默认勾选 = 编译所选源码支持的全部 10 款机型
+   - **dev_***：布尔勾选框（如 `dev_youhua_pt1500_h10_2p5g`、`dev_tianyi_tyfza1_2p5g_asic` 等），不勾 `all_devices` 时按勾选的机型组合编译，可多选
+   - 固定行为：上传 Release、复用工具链缓存，无需手动选择
 3. 跑完后在 **Releases** 里下载 `sysupgrade.itb` / `-recovery.itb`，或在本轮 Actions 页面底部下载 Artifacts
 
 ### 想单独先把工具链编好
@@ -46,7 +45,7 @@
 
 均采用 `rtl9617c/generic` + `PER_DEVICE_ROOTFS=y`，构建系统会按机型自动合入 `target/linux/rtl9617c/image/Makefile` 中定义的专属驱动包：
 
-| `profile` | 型号 | 硬件与专属包说明 |
+| `profile`（机型 ID） | 型号 | 硬件与专属包说明 |
 |---|---|---|
 | `youhua_pt1500_h10_2p5g` | 友华 Youhua PT1500-H10 (2.5G) | 10G PON + 2.5G 口 + **原生 ARM64 FXS 电话口**（自动并入 `kmod-rtl9617c-fxs`、`rtl9617c-fxs-tools`、`luci-app-rtl9617c-fxs` 及中文包） |
 | `youhua_pt1500_h01_2p5g` | 友华 Youhua PT1500-H01 (2.5G) | 10G PON + 2.5G 口，无电话口精简版 |

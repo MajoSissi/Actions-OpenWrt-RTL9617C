@@ -14,6 +14,7 @@
 #   - 上游升了 GCC / binutils / libc
 #   - 上游改了 toolchain/ 目录里的任何文件
 #   - cache 被驱逐了（7 天未访问 / 超出容量），固件构建提示未命中
+#   - 每周日 01:00（北京时间）会自动强制重编一次并刷新缓存（schedule 触发）
 #
 name: Toolchain Builder
 
@@ -23,7 +24,7 @@ on:
       source:
         description: '编译源码仓库'
         required: true
-        default: 'lyq1996/rtl9617c-openwrt'
+        default: 'crysister/rtl9617c-immortalwrt'
         type: choice
         options:
           - lyq1996/rtl9617c-openwrt
@@ -49,9 +50,17 @@ on:
           - 'false'
           - 'true'
 
-# 查 cache 列表需要 actions:read
+  # 每周自动强制重编一次工具链并刷新缓存。
+  # ⚠ schedule 事件没有 inputs，下面的 env 会自动把 FORCE_REBUILD 置为 true。
+  # ⚠ 定时只在默认分支上使用本文件，改这里要合到 main 才生效。
+  # 选 01:00 是为了在 03:00 的固件构建前留出 2 小时缓冲（工具链约 20~40 分钟）。
+  schedule:
+    - cron: "0 1 * * 0"
+      timezone: "Asia/Shanghai"
+
+# 查 cache / 删旧 cache 需要 actions:write
 permissions:
-  actions: read
+  actions: write
   contents: read
 
 env:
@@ -59,7 +68,8 @@ env:
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'https://github.com/crysister/rtl9617c-immortalwrt' || 'https://github.com/lyq1996/rtl9617c-openwrt') }}
   REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || (github.event.inputs.source == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
   SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
-  FORCE_REBUILD: ${{ github.event.inputs.force_rebuild || 'false' }}
+  # 定时触发时无论输入如何都强制重编并刷新缓存；手动触发看 force_rebuild 输入。
+  FORCE_REBUILD: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.force_rebuild || 'false' }}
   TZ: Asia/Shanghai
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -82,6 +92,7 @@ jobs:
         echo "=========================================="
         echo "源码    : ${REPO_URL} (${REPO_BRANCH})"
         echo "基准 SoC: ${SOC}"
+        echo "触发方式: ${GITHUB_EVENT_NAME}"
         echo "强制重编: ${FORCE_REBUILD}"
         echo "当前分支: ${GITHUB_REF_NAME}"
         echo "Runner  : $(lsb_release -ds 2>/dev/null || echo unknown)"
@@ -158,8 +169,11 @@ jobs:
         KEY="toolchain-v3-${{ steps.tc.outputs.fingerprint }}"
         echo "要查的 key: $KEY"
 
+        # 强制重编（手动 true 或每周定时）：跳过缓存检查直接编。
+        # 旧缓存的删除放在「编译成功后、保存前」的单独步骤，
+        # 避免编译失败时把原本可用的缓存删掉。
         if [ "$FORCE_REBUILD" = "true" ]; then
-          echo "::notice::已选择强制重编，跳过缓存检查"
+          echo "::notice::强制重编，跳过缓存检查"
           echo "need_build=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
@@ -180,6 +194,9 @@ jobs:
 
     - name: 恢复工具链缓存
       id: restore
+      # 强制重编时跳过恢复 —— 否则缓存里的戳记会被下面的「修正缓存时间戳」
+      # 推到未来，make 判定工具链已完成，结果“强制重编”实际什么都没编。
+      if: env.FORCE_REBUILD != 'true'
       # ⚠ 必须在「编译工具链」之前。
       #   原来这个步骤排在第 10 位（build 之后），等于编译时工作区里根本没有缓存，
       #   每次都从零编 tools + toolchain（46 分钟），restore 只起到「给 save 垫底」的作用。
@@ -210,7 +227,7 @@ jobs:
       #   tmp/ 不在缓存里，每次 make 新建，mtime = 现在 → .prepared 被判过期 →
       #   toolchain/compile 跟着被判过期 → 明明「缓存已存在」还是重编 26 分钟。
       # 这里不推未来，Toolchain Builder 自己就会出现「need_build=false 但很慢」。
-      if: steps.restore.outputs.cache-matched-key != ''
+      if: env.FORCE_REBUILD != 'true' && steps.restore.outputs.cache-matched-key != ''
       run: |
         cd /workdir/openwrt
         DIRS="staging_dir/host build_dir/host"
@@ -263,6 +280,35 @@ jobs:
         echo "✅ 完成戳: $STAMP"
         ls -d staging_dir/toolchain-* build_dir/toolchain-* build_dir/host 2>/dev/null || true
 
+    - name: 强制重编：删除同 key 旧缓存
+      # 放在编译成功之后、保存之前：先确保新工具链已编好，再删旧缓存，
+      # 否则编译中途失败会把原本可用的缓存删掉，固件构建也跟着彻底变慢。
+      # 必须删：actions/cache/save 在 key 已存在时会报 "Cache already exists" 而失败。
+      if: env.FORCE_REBUILD == 'true' && steps.build.outcome == 'success'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        KEY="toolchain-v3-${{ steps.tc.outputs.fingerprint }}"
+        IDS=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches?key=${KEY}&per_page=100" \
+              | jq -r --arg k "$KEY" '.actions_caches[]? | select(.key == $k) | .id')
+        if [ -n "${IDS}" ]; then
+          for id in ${IDS}; do
+            echo "删除旧缓存 id=${id}（key=${KEY}）"
+            if ! curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
+                 -H "Accept: application/vnd.github+json" \
+                 "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches/${id}" \
+                 --fail-with-body > /dev/null; then
+              echo "::error::删除旧缓存失败（id=${id}），无法保证新缓存能写入"
+              exit 1
+            fi
+          done
+          echo "✅ 已删除 ${KEY} 的旧缓存"
+        else
+          echo "没有找到 ${KEY} 的旧缓存（首次构建或已被驱逐）"
+        fi
+
     - name: 保存工具链缓存
       id: save
       # ⚠ 不能写成 `steps.build.outcome == 'success'`：
@@ -312,5 +358,5 @@ jobs:
             echo "| 缓存 | ❌ 保存失败：${{ steps.save.outcome }} |"
           fi
           echo ""
-          echo "> 固件构建（PonWrt Builder）会在 \`reuse_toolchain=true\` 时自动命中这个缓存。"
+          echo "> 固件构建（PonWrt Builder）会固定复用工具链缓存，自动命中这个缓存。"
         } >> "$GITHUB_STEP_SUMMARY"

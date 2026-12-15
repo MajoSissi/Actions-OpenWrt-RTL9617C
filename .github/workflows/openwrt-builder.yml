@@ -33,56 +33,58 @@ on:
         type: choice
         options:
           - rtl9617c
-      profile:
-        description: '机型（常用机型直接选；all=全部机型）'
-        required: true
-        default: 'all'
-        type: choice
-        options:
-          # ---- rtl9617c（lyq1996 / crysister 两源码都支持）----
-          # - youhua_pt1500_h10_2p5g
-          # - youhua_pt1500_h01_2p5g
-          - youhua_pt1570_h10_cu_2p5g
-          - youhua_pt1570_h10_ct_2p5g
-          # - tianyi_tyfza1_2p5g
-          # - tianyi_tyfca1_2p5g
-          # - youhua_pt1570_r10_4ge
-          # - tianyi_tyfza1_4ge
-          - tianyi_tyfza1_2p5g_asic
-          # - tianyi_tyfza1_4ge_asic
-          # ---- 全部 ----
-          - all
-      profile_custom:
-        description: '机型（自定义：单个机型，或逗号/空格分隔的多个机型，如 a,b；填了则覆盖上面的选择；一般留空）'
-        required: false
-        default: ''
-      config_file:
-        description: '使用的配置文件（一般留 auto）'
-        required: false
-        default: 'auto'
-      upload_release:
-        description: '发布到 Release'
-        required: true
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      reuse_toolchain:
-        description: '复用工具链（工具链没变就直接沿用缓存，省 20~40 分钟）'
-        required: true
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
+
+      all_devices:
+        description: '编译全部机型（勾选后忽略下方单机型选择；默认勾选）'
+        type: boolean
+        default: true
+      dev_youhua_pt1570_r10_4ge:
+        description: '友华 PT1570-R10 4GE'
+        type: boolean
+        default: false
+      dev_youhua_pt1500_h10_2p5g:
+        description: '友华 PT1500-H10 2.5G'
+        type: boolean
+        default: false
+      dev_youhua_pt1500_h01_2p5g:
+        description: '友华 PT1500-H01 2.5G'
+        type: boolean
+        default: false
+      dev_youhua_pt1570_h10_cu_2p5g:
+        description: '友华 PT1570-H10-CU 2.5G'
+        type: boolean
+        default: false
+      dev_youhua_pt1570_h10_ct_2p5g:
+        description: '友华 PT1570-H10-CT 2.5G'
+        type: boolean
+        default: false
+      dev_tianyi_tyfca1_2p5g:
+        description: '天邑 TYFCA1 2.5G'
+        type: boolean
+        default: false
+      dev_tianyi_tyfza1_4ge:
+        description: '天邑 TYFZA1 4GE'
+        type: boolean
+        default: false
+      dev_tianyi_tyfza1_4ge_asic:
+        description: '天邑 TYFZA1 4GE ASIC'
+        type: boolean
+        default: false
+      dev_tianyi_tyfza1_2p5g:
+        description: '天邑 TYFZA1 2.5G'
+        type: boolean
+        default: false
+      dev_tianyi_tyfza1_2p5g_asic:
+        description: '天邑 TYFZA1 2.5G ASIC'
+        type: boolean
+        default: false
 
   # 定时构建：每天 03:00（北京时间）无条件编一次，不依赖上游有没有更新。
   #
   # ★★ 定时构建要编哪些机型，去下面 env.SCHEDULE_PROFILES 改，一行一个 ★★
   #
   # ⚠ schedule 事件**没有 inputs**，所以 env 里的 `github.event.inputs.*`
-  #   全是空值；定时构建走的是 SCHEDULE_PROFILES，不看 PROFILE。
+  #   全是空值；定时构建走的是 SCHEDULE_PROFILES，不看布尔勾选项。
   #
   # ⚠ 定时构建只在默认分支上使用本文件，改这里要合到 main 才生效。
   schedule:
@@ -90,25 +92,22 @@ on:
       timezone: "Asia/Shanghai"
 
 # =========================================================
-# 机型表（与上面 profile 下拉的 options 一一对应，改机型时两处一起改）
+# 机型表（与上面 dev_* 布尔开关一一对应，改机型时这里和下面 ALLOWED 一起改）
 #
 #   rtl9617c/generic —— lyq1996 / crysister 两源码都支持（10 个）:
+#     youhua_pt1570_r10_4ge    （友华 PT1570-R10 4GE，Wi-Fi 6 + WFO）
 #     youhua_pt1500_h10_2p5g   （友华 PT1500-H10 2.5G，含原生 FXS 电话口）
 #     youhua_pt1500_h01_2p5g   （友华 PT1500-H01 2.5G，无电话口）
 #     youhua_pt1570_h10_cu_2p5g（友华 PT1570-H10-CU 2.5G，Wi-Fi 6 + WFO）
 #     youhua_pt1570_h10_ct_2p5g（友华 PT1570-H10-CT 2.5G，Wi-Fi 6 + WFO）
-#     tianyi_tyfza1_2p5g       （天邑 TYFZA1 2.5G FPGA，Wi-Fi 6 + WFO + FXS）
 #     tianyi_tyfca1_2p5g       （天邑 TYFCA1 2.5G GPON ONT / RTL9607DM，新机型）
-#     youhua_pt1570_r10_4ge    （友华 PT1570-R10 4GE，Wi-Fi 6 + WFO）
 #     tianyi_tyfza1_4ge        （天邑 TYFZA1 4GE FPGA 版）
-#     tianyi_tyfza1_2p5g_asic  （天邑 TYFZA1 2.5G ASIC / UMM1001M 版）
 #     tianyi_tyfza1_4ge_asic   （天邑 TYFZA1 4GE ASIC / UMM1001M 版）
+#     tianyi_tyfza1_2p5g       （天邑 TYFZA1 2.5G FPGA，Wi-Fi 6 + WFO + FXS）
+#     tianyi_tyfza1_2p5g_asic  （天邑 TYFZA1 2.5G ASIC / UMM1001M 版）
 #
-#   说明：2026-12 上游两边机型表已对齐。旧版只有 crysister/immortalwrt 提供的
-#   4GE / ASIC 三个机型，lyq1996/refactor 已在 12-06 补齐，故不再区分源码限制。
-#
-# ⚠ 上游新增机型时，这里、profile.options 和下面的 ALLOWED 都要补，
-#   否则下拉里选不到 / 校验会被拒。
+# ⚠ 上游新增机型时，这里、dev_* 布尔开关和下面的 ALLOWED 都要补，
+#   否则勾不到 / 校验会被拒。
 # =========================================================
 
 env:
@@ -153,10 +152,10 @@ env:
   #   SCHEDULE_PROFILES: all
   #
   # 待验证机型（注释掉的不会被编译，取消注释即可加回）：
+  #   youhua_pt1570_r10_4ge      （两源码都支持）
   #   youhua_pt1500_h10_2p5g     （两源码都支持）
   #   youhua_pt1500_h01_2p5g     （两源码都支持）
   #   tianyi_tyfza1_2p5g         （两源码都支持）
-  #   youhua_pt1570_r10_4ge      （两源码都支持）
   #   tianyi_tyfza1_4ge          （仅 crysister/immortalwrt）
   #   tianyi_tyfza1_4ge_asic     （仅 crysister/immortalwrt）
   #
@@ -164,16 +163,27 @@ env:
   # =========================================================
   SCHEDULE_PROFILES: tianyi_tyfza1_2p5g_asic
 
-  # 手动触发用的机型（下拉选择优先，profile_custom 填了则覆盖）。
-  # 定时构建（schedule）不走这里，走上面的 SCHEDULE_PROFILES。
-  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || 'youhua_pt1500_h10_2p5g' }}
-  CONFIG_NAME: ${{ github.event.inputs.config_file || 'auto' }}
+  # 手动触发用的机型多选（布尔开关）。
+  # 定时构建（schedule）没有 inputs，走上面的 SCHEDULE_PROFILES。
+  # 注意：workflow_dispatch 的 boolean 在 github.event.inputs 里是字符串 "true"/"false"，
+  # schedule / repository_dispatch 下为空串，shell 里统一按 "是否等于 true" 判断。
+  ALL_DEVICES: ${{ github.event.inputs.all_devices }}
+  DEV_YOUHUA_PT1570_R10_4GE: ${{ github.event.inputs.dev_youhua_pt1570_r10_4ge }}
+  DEV_YOUHUA_PT1500_H10_2P5G: ${{ github.event.inputs.dev_youhua_pt1500_h10_2p5g }}
+  DEV_YOUHUA_PT1500_H01_2P5G: ${{ github.event.inputs.dev_youhua_pt1500_h01_2p5g }}
+  DEV_YOUHUA_PT1570_H10_CU_2P5G: ${{ github.event.inputs.dev_youhua_pt1570_h10_cu_2p5g }}
+  DEV_YOUHUA_PT1570_H10_CT_2P5G: ${{ github.event.inputs.dev_youhua_pt1570_h10_ct_2p5g }}
+  DEV_TIANYI_TYFCA1_2P5G: ${{ github.event.inputs.dev_tianyi_tyfca1_2p5g }}
+  DEV_TIANYI_TYFZA1_4GE: ${{ github.event.inputs.dev_tianyi_tyfza1_4ge }}
+  DEV_TIANYI_TYFZA1_4GE_ASIC: ${{ github.event.inputs.dev_tianyi_tyfza1_4ge_asic }}
+  DEV_TIANYI_TYFZA1_2P5G: ${{ github.event.inputs.dev_tianyi_tyfza1_2p5g }}
+  DEV_TIANYI_TYFZA1_2P5G_ASIC: ${{ github.event.inputs.dev_tianyi_tyfza1_2p5g_asic }}
 
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
-  UPLOAD_RELEASE: ${{ github.event.inputs.upload_release || 'true' }}
-  # 复用工具链：true = 工具链没变就吃缓存（默认）；false = 忽略缓存强制重编工具链
-  REUSE_TOOLCHAIN: ${{ github.event.inputs.reuse_toolchain || 'true' }}
+  UPLOAD_RELEASE: true
+  # 工具链固定复用：工具链没变就直接吃缓存（省 20~40 分钟）
+  REUSE_TOOLCHAIN: 'true'
 
   TZ: Asia/Shanghai
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -202,31 +212,56 @@ jobs:
         echo "Source    : ${SOURCE} (${REPO_URL})"
         echo "Branch    : ${REPO_BRANCH}"
         echo "SoC       : ${SOC}"
-        echo "Config    : ${CONFIG_NAME}"
         echo "Runner    : $(lsb_release -ds 2>/dev/null || echo unknown)"
         echo "=========================================="
 
         # ── 机型来源 ──────────────────────────────────────────────
         #   定时（schedule） → env.SCHEDULE_PROFILES（一行一个，或逗号/空格分隔）
-        #   手动 / 其他      → profile_custom ＞ profile 下拉 ＞ 兜底
+        #   手动            → 布尔开关：all_devices=true 则全部机型，
+        #                     否则逐个 dev_* 勾选项拼成机型列表
+        #   其他（dispatch） → 兜底默认机型
         #
         # ── 机型写法（两边都支持）──────────────────────────────
         #   all                        → 全部机型（CONFIG_TARGET_ALL_PROFILES=y）
         #   youhua_pt1570_h10_cu_2p5g  → 单机型
         #   a,b   /   a b   /   a+b    → 多个机型（逗号/空格/加号/分号/换行分隔）
-        RAW="${PROFILE}"
+        RAW=""
         if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
           RAW="${SCHEDULE_PROFILES}"
           echo "触发方式  : schedule（机型取自 SCHEDULE_PROFILES）"
+        elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+          echo "触发方式  : workflow_dispatch（机型取自布尔开关）"
+          if [ "${ALL_DEVICES}" = "true" ]; then
+            RAW="all"
+            echo "机型开关  : all_devices=true → 编译全部机型"
+          else
+            add_dev() {
+              if [ "$1" = "true" ]; then
+                RAW="${RAW:+${RAW} }$2"
+              fi
+            }
+            add_dev "${DEV_YOUHUA_PT1570_R10_4GE}" youhua_pt1570_r10_4ge
+            add_dev "${DEV_YOUHUA_PT1500_H10_2P5G}" youhua_pt1500_h10_2p5g
+            add_dev "${DEV_YOUHUA_PT1500_H01_2P5G}" youhua_pt1500_h01_2p5g
+            add_dev "${DEV_YOUHUA_PT1570_H10_CU_2P5G}" youhua_pt1570_h10_cu_2p5g
+            add_dev "${DEV_YOUHUA_PT1570_H10_CT_2P5G}" youhua_pt1570_h10_ct_2p5g
+            add_dev "${DEV_TIANYI_TYFCA1_2P5G}" tianyi_tyfca1_2p5g
+            add_dev "${DEV_TIANYI_TYFZA1_4GE}" tianyi_tyfza1_4ge
+            add_dev "${DEV_TIANYI_TYFZA1_4GE_ASIC}" tianyi_tyfza1_4ge_asic
+            add_dev "${DEV_TIANYI_TYFZA1_2P5G}" tianyi_tyfza1_2p5g
+            add_dev "${DEV_TIANYI_TYFZA1_2P5G_ASIC}" tianyi_tyfza1_2p5g_asic
+            echo "机型开关  : all_devices=false，已勾选机型: ${RAW:-（无）}"
+          fi
         else
-          echo "触发方式  : ${GITHUB_EVENT_NAME}"
+          RAW="youhua_pt1500_h10_2p5g"
+          echo "触发方式  : ${GITHUB_EVENT_NAME}（使用默认机型）"
         fi
 
         # 换行 / 回车 / ,+; 统一当分隔符，再压缩多余空白
         NORM=$(printf '%s' "${RAW}" | tr '\n\r' '  ' | tr ',+;' '   ' \
                  | tr -s ' \t' ' ' | sed 's/^ *//; s/ *$//')
         if [ -z "${NORM}" ]; then
-          echo "::error::机型为空（schedule 用 SCHEDULE_PROFILES，手动用 profile/profile_custom）"
+          echo "::error::机型为空（schedule 用 SCHEDULE_PROFILES；手动请勾选 all_devices 或至少一个 dev_* 机型）"
           exit 1
         fi
 
@@ -256,7 +291,7 @@ jobs:
 
         # 机型必须属于所选 SoC，否则后面 defconfig 会静默剔除 TARGET_DEVICE
         case "${SOC}" in
-          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g youhua_pt1570_h10_ct_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
+          rtl9617c) ALLOWED="youhua_pt1570_r10_4ge youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g youhua_pt1570_h10_ct_2p5g tianyi_tyfca1_2p5g tianyi_tyfza1_4ge tianyi_tyfza1_4ge_asic tianyi_tyfza1_2p5g tianyi_tyfza1_2p5g_asic all" ;;
           *) echo "::error::未知 SoC: ${SOC}（只支持 rtl9617c）"; exit 1 ;;
         esac
         bad=0
@@ -333,21 +368,17 @@ jobs:
 
     - name: Load custom configuration
       run: |
-        # 配置加载优先级：
-        #   1) configs/<profile>.config   按机型的精细配置（自己调过就用这个）
+        # 配置加载优先级（固定，不再提供 config_file 输入）：
+        #   1) configs/<profile>.config   单机型时的精细配置（自己调过就用这个）
         #   2) configs/<soc>.config       ponwrt 官方全量配置，机型由下一步收敛
         #   3) .config                    workspace 根目录的兜底
         CFG=""
-        if [ "$CONFIG_NAME" = "auto" ]; then
-          # 单机型才看 configs/<机型>.config；多机型（list）用 SoC 全量配置，
-          # 因为一份按机型微调的配置推不到多台设备上。
-          if [ "${PROFILE_MODE}" = "single" ] && [ -e "configs/${PROFILE}.config" ]; then
-            CFG="configs/${PROFILE}.config"
-          else
-            CFG="configs/${SOC}.config"
-          fi
-        elif [ -n "$CONFIG_NAME" ]; then
-          CFG="$CONFIG_NAME"
+        # 单机型才看 configs/<机型>.config；多机型（list）用 SoC 全量配置，
+        # 因为一份按机型微调的配置推不到多台设备上。
+        if [ "${PROFILE_MODE}" = "single" ] && [ -e "configs/${PROFILE}.config" ]; then
+          CFG="configs/${PROFILE}.config"
+        else
+          CFG="configs/${SOC}.config"
         fi
 
         if [ -n "$CFG" ] && [ -e "$CFG" ]; then
