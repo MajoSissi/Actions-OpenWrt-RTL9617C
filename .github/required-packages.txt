@@ -25,15 +25,15 @@ luci-app-rtl9617c-pe
 luci-i18n-rtl9617c-pon-zh-cn
 luci-i18n-rtl9617c-pe-zh-cn
 # QoS v2（当前关闭，与 v1 luci-app-rtl9617c-qos 互斥）
-!luci-app-rtl9617c-qos-v2
-!luci-i18n-rtl9617c-qos-v2-zh-cn
+luci-app-rtl9617c-qos-v2
+luci-i18n-rtl9617c-qos-v2-zh-cn
 !luci-app-rtl9617c-qos
 
 # RTL9617C 专项：FTTR 插件（当前关闭）
-!openwrt-fttr
-!luci-app-fttr
+openwrt-fttr
+luci-app-fttr
 !kmod-tyfza1-cane-fpga
-!tyfza1-fttr-olt
+tyfza1-fttr-olt
 
 # RTL9617C 专项：原生 FXS 电话口 + H.248 语音网关（当前关闭）
 !rtl9617c-fxs-v90d

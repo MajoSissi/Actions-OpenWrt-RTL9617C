@@ -36,7 +36,9 @@ on:
       timezone: "Asia/Shanghai"
 
 # =========================================================
-# 机型表（只编 tianyi_tyfza1_2p5g_asic）
+# 机型表
+# - tianyi_tyfza1_2p5g_asic
+# - youhua_pt1570_h10_cu_2p5g
 # =========================================================
 
 env:
@@ -61,7 +63,7 @@ env:
   DIY_P2_SH: diy-part2.sh
 
   SOC: rtl9617c
-  PROFILE: tianyi_tyfza1_2p5g_asic
+  PROFILE: youhua_pt1570_h10_cu_2p5g
 
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
@@ -102,7 +104,6 @@ jobs:
         echo "=========================================="
 
         # ── 机型 ──────────────────────────────────────────────────
-        # 固定只编 tianyi_tyfza1_2p5g_asic（手动与定时相同）
         echo "机型      : ${PROFILE}"
         echo "=========================================="
 
