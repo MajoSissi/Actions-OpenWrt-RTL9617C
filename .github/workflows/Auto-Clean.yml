@@ -1,4 +1,4 @@
-name: Auto-Clean
+name: Auto Clean
 
 # 用 gh CLI 直接清理，不再依赖 ophub/delete-releases-workflows@main 这种浮动引用的第三方 action
 on:
