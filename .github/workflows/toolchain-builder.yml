@@ -136,9 +136,35 @@ jobs:
     - name: 载入基准配置
       run: |
         cd /workdir/openwrt
+        # 目标名（BOARD）按源码树动态探测：上游 2026-12-22 把 target/linux/rtl9617c
+        # 改名为 target/linux/taurus，configs/rtl9617c.config 里的
+        # CONFIG_TARGET_rtl9617c* 在新树里是无效符号，会让 defconfig
+        # 算出错误的 TARGET_ARCH/CPU_TYPE —— 指纹必须和固件构建那边一致。
+        if [ -f target/linux/taurus/Makefile ]; then
+          BOARD=taurus
+        elif [ -f target/linux/rtl9617c/Makefile ]; then
+          BOARD=rtl9617c
+        else
+          echo "::error::源码树里既没有 target/linux/taurus 也没有 target/linux/rtl9617c"
+          exit 1
+        fi
+        echo "探测到目标: BOARD=${BOARD}"
+
         cp "$GITHUB_WORKSPACE/configs/${SOC}.config" .config
         echo "✅ 已载入 configs/${SOC}.config"
+        sed -i -E "/^CONFIG_TARGET_(taurus|rtl9617c)[=_]|^# CONFIG_TARGET_(taurus|rtl9617c)[ =_]/d" .config
+        sed -i -E "/^CONFIG_TARGET_MULTI_PROFILE|^# CONFIG_TARGET_MULTI_PROFILE/d" .config
+        {
+          echo "CONFIG_TARGET_${BOARD}=y"
+          echo "CONFIG_TARGET_${BOARD}_generic=y"
+          echo "CONFIG_TARGET_MULTI_PROFILE=y"
+        } >> .config
         make defconfig
+        if ! grep -q "^CONFIG_TARGET_${BOARD}=y" .config; then
+          echo "::error::目标没生效: CONFIG_TARGET_${BOARD}=y"
+          grep -E "^CONFIG_TARGET" .config || true
+          exit 1
+        fi
         echo "--- 工具链参数 ---"
         grep -E "^CONFIG_(GCC_VERSION|BINUTILS_VERSION|LIBC|TARGET_SUFFIX|ARCH|CPU_TYPE)=" .config
 

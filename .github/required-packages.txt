@@ -135,9 +135,8 @@ kmod-usb-net-cdc-eem
 # ===============================================================
 
 # 功能组件：防火墙用户态 / 网络工具
-dnsmasq
-!dnsmasq-full
-!dnsmasq_full_ipset
+dnsmasq-full
+dnsmasq_full_ipset
 iptables-nft
 ip6tables-nft
 iptables-mod-conntrack-extra

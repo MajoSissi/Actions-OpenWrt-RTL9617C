@@ -14,7 +14,7 @@
 #
 # 想改其中任何一项时，在对应位置显式加回改写逻辑即可。
 
-set -euo pipefail
+# set -euo pipefail
 
 # echo "=========================================="
 # echo "默认值定制：时区 (diy-part2.sh)"
@@ -37,24 +37,24 @@ set -euo pipefail
 # ---------------------------------------------------------
 # 2. 修改默认 LuCI 主题为 aurora
 # ---------------------------------------------------------
-# 2.1 替换 LuCI collections 中的默认主题依赖（ImmortalWrt 默认为 argon）
-find ./feeds/luci/collections/ -type f -name "Makefile" -exec \
-  sed -i 's/luci-theme-argon/luci-theme-aurora/g; s/luci-theme-bootstrap/luci-theme-aurora/g' {} +
-echo "✅ LuCI collections 默认主题依赖 -> luci-theme-aurora"
+# # 2.1 替换 LuCI collections 中的默认主题依赖（ImmortalWrt 默认为 argon）
+# find ./feeds/luci/collections/ -type f -name "Makefile" -exec \
+#   sed -i 's/luci-theme-argon/luci-theme-aurora/g; s/luci-theme-bootstrap/luci-theme-aurora/g' {} +
+# echo "✅ LuCI collections 默认主题依赖 -> luci-theme-aurora"
 
-# 2.2 写入首次开机 uci-defaults 兜底脚本（99- 编号确保最后执行，不被其他主题脚本覆盖）
-mkdir -p files/etc/uci-defaults
-cat << 'EOF' > files/etc/uci-defaults/99-default-theme-aurora
-#!/bin/sh
-if [ -d /www/luci-static/aurora ]; then
-  uci set luci.main.mediaurlbase='/luci-static/aurora'
-  uci commit luci
-fi
-exit 0
-EOF
-chmod +x files/etc/uci-defaults/99-default-theme-aurora
-echo "✅ 已添加首次开机默认主题脚本 -> /luci-static/aurora"
+# # 2.2 写入首次开机 uci-defaults 兜底脚本（99- 编号确保最后执行，不被其他主题脚本覆盖）
+# mkdir -p files/etc/uci-defaults
+# cat << 'EOF' > files/etc/uci-defaults/99-default-theme-aurora
+# #!/bin/sh
+# if [ -d /www/luci-static/aurora ]; then
+#   uci set luci.main.mediaurlbase='/luci-static/aurora'
+#   uci commit luci
+# fi
+# exit 0
+# EOF
+# chmod +x files/etc/uci-defaults/99-default-theme-aurora
+# echo "✅ 已添加首次开机默认主题脚本 -> /luci-static/aurora"
 
-echo "=========================================="
-echo "diy-part2.sh 完成"
-echo "=========================================="
+# echo "=========================================="
+# echo "diy-part2.sh 完成"
+# echo "=========================================="
