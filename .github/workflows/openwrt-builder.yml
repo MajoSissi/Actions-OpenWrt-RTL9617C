@@ -35,12 +35,6 @@ on:
     - cron: "0 5 * * *"
       timezone: "Asia/Shanghai"
 
-# =========================================================
-# 机型表
-# - tianyi_tyfza1_2p5g_asic
-# - youhua_pt1570_h10_cu_2p5g
-# =========================================================
-
 env:
   BUILD_ROOT: /workdir
   # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，含 TYFZA1 ASIC 机型）；
@@ -828,8 +822,14 @@ jobs:
         gh release list --limit 10
         # 落文件再 while read：管道会进子 shell；且 `[ -z "$x" ] && continue`
         # 在 bash -e 下整条返回 1 会直接杀脚本，必须写成 if。
-        gh release list --limit 100 --json tagName,createdAt \
-          --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' > /tmp/old-tags.txt
+        #
+        # ⚠ 必须按 publishedAt 排序，不能按 createdAt：
+        #   softprops/action-gh-release 建的 release，createdAt 取的是目标 commit 的
+        #   提交时间，本仓库所有 tag 都指向同一个 commit → 所有 release 的 createdAt
+        #   完全相同。排序变成了平局，reverse 之后 .[3:] 恰好把刚建出来的最新 release
+        #   删掉（run 52439908349：03:56:24 建好 12.29-1156，03:56:26 就被删了）。
+        gh release list --limit 100 --json tagName,publishedAt \
+          --jq 'sort_by(.publishedAt) | reverse | .[3:] | .[].tagName' > /tmp/old-tags.txt
         while IFS= read -r tag; do
           if [ -z "$tag" ]; then
             continue

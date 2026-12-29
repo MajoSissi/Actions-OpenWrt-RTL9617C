@@ -27,8 +27,11 @@ jobs:
       - name: 只保留最近 10 个 Release（同时删除对应 tag）
         run: |
           set -euo pipefail
-          gh release list --limit 200 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+          # 按 publishedAt 而非 createdAt：action-gh-release 生成的 release，
+          # createdAt 是目标 commit 的提交时间，同分支的所有 release 会全部相同，
+          # 排序平局后清理的就是错误的那几个。
+          gh release list --limit 200 --json tagName,publishedAt \
+            --jq 'sort_by(.publishedAt) | reverse | .[10:] | .[].tagName' |
           while IFS= read -r tag; do
             [ -n "$tag" ] || continue
             echo "删除 Release: $tag"
